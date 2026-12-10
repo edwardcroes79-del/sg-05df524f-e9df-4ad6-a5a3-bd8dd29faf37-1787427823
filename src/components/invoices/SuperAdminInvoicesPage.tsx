@@ -262,6 +262,10 @@ export function SuperAdminInvoicesPage() {
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Loading invoices...
               </div>
+            ) : visibleInvoices.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground">
+                No invoices found for the current filters.
+              </div>
             ) : (
               <Table>
                 <TableHeader>

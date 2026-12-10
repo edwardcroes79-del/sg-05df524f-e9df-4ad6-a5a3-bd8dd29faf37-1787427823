@@ -32,11 +32,16 @@ Current implementation evidence:
 - New Super Admin invoice API: `src/pages/api/admin/invoices.ts`
 - New Business Admin invoice API: `src/pages/api/business/invoices.ts`
 
-Bug investigation added:
-- Inspect why the Super Admin business dropdown is not loading existing businesses.
-- Inspect why the standalone invoice pages return `Could not load invoices`.
-- Use the live Supabase schema and actual business identifiers before making any correction.
-- Only change isolated invoice module files or new invoice database objects if required.
+Bug investigation findings:
+- Live schema confirms `businesses` exists with `id` and `business_name`, so the dropdown query target is valid.
+- Live schema does not contain `business_invoices`, `business_invoice_notifications`, or `user_invoice_feature_discovery`.
+- Because `src/pages/api/admin/invoices.ts` loads invoices and businesses together with `Promise.all(...)`, the missing `business_invoices` table causes the full admin invoice response to fail, which also prevents the business dropdown from loading.
+- The invoice loading error is the direct result of querying invoice tables that have not yet been created in the connected Supabase database.
+
+Applied isolated fix:
+- Apply the standalone invoice migration objects to the connected database.
+- Add normal empty states to the standalone Super Admin and Business Admin invoice pages when no invoices exist.
+- No unrelated tables, policies, auth flows, or shared modules are changed.
 
 ## Checklist
 - [x] Add a dedicated migration for invoice tables, indexes, helper functions, and RLS on new objects only
@@ -44,9 +49,9 @@ Bug investigation added:
 - [x] Create Super Admin invoice APIs for list, create, edit, cancel, and mark paid
 - [x] Create Business Admin invoice APIs for own-business listing, notification counts, acknowledgement, and feature discovery
 - [x] Validate duplicate invoice numbers per business and safe external PDF URLs
-- [ ] Inspect live business schema and identifier usage for dropdown loading
-- [ ] Inspect live invoice schema, table existence, and RLS for invoice loading
-- [ ] Apply the smallest isolated fix for the two reported errors
+- [x] Inspect live business schema and identifier usage for dropdown loading
+- [x] Inspect live invoice schema, table existence, and RLS for invoice loading
+- [x] Apply the smallest isolated fix for the two reported errors
 - [ ] Validate with check_for_errors
 
 ## Acceptance
