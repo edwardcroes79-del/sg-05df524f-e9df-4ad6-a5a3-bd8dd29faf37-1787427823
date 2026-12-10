@@ -3,11 +3,16 @@ import { requireInvoiceSuperAdminAccess } from "@/lib/server/invoiceAdminAccess"
 import { createInvoice, listInvoiceBusinesses, listInvoices, updateInvoice, updateInvoiceStatus } from "@/lib/server/invoiceRepository";
 import type { InvoiceFormInput, InvoiceStatus } from "@/lib/invoices";
 
+type CreateInvoiceRequestBody = { action?: "create" } & InvoiceFormInput;
+type UpdateInvoiceRequestBody = { action: "update"; invoiceId: string } & InvoiceFormInput;
+type MarkPaidInvoiceRequestBody = { action: "mark_paid"; invoiceId: string };
+type CancelInvoiceRequestBody = { action: "cancel"; invoiceId: string };
+
 type InvoiceAdminRequestBody =
-  | ({ action?: "create" } & InvoiceFormInput)
-  | ({ action: "update"; invoiceId: string } & InvoiceFormInput)
-  | { action: "mark_paid"; invoiceId: string }
-  | { action: "cancel"; invoiceId: string };
+  | CreateInvoiceRequestBody
+  | UpdateInvoiceRequestBody
+  | MarkPaidInvoiceRequestBody
+  | CancelInvoiceRequestBody;
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
@@ -17,7 +22,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const [invoices, businesses] = await Promise.all([
         listInvoices({
           businessId: typeof req.query.businessId === "string" ? req.query.businessId : "",
-          status: typeof req.query.status === "string" ? req.query.status as InvoiceStatus : "",
+          status: typeof req.query.status === "string" ? (req.query.status as InvoiceStatus) : "",
           search: typeof req.query.search === "string" ? req.query.search : "",
           issueDateFrom: typeof req.query.issueDateFrom === "string" ? req.query.issueDateFrom : "",
           issueDateTo: typeof req.query.issueDateTo === "string" ? req.query.issueDateTo : "",
@@ -33,22 +38,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const action = body.action || "create";
 
       if (action === "create") {
-        const invoice = await createInvoice(body, adminContext.userId);
+        const createBody = body as CreateInvoiceRequestBody;
+        const invoice = await createInvoice(createBody, adminContext.userId);
         return res.status(200).json({ success: true, invoice });
       }
 
       if (action === "update") {
-        const invoice = await updateInvoice(body.invoiceId, body, adminContext.userId);
+        const updateBody = body as UpdateInvoiceRequestBody;
+        const invoice = await updateInvoice(updateBody.invoiceId, updateBody, adminContext.userId);
         return res.status(200).json({ success: true, invoice });
       }
 
       if (action === "mark_paid") {
-        const invoice = await updateInvoiceStatus(body.invoiceId, "paid", adminContext.userId);
+        const markPaidBody = body as MarkPaidInvoiceRequestBody;
+        const invoice = await updateInvoiceStatus(markPaidBody.invoiceId, "paid", adminContext.userId);
         return res.status(200).json({ success: true, invoice });
       }
 
       if (action === "cancel") {
-        const invoice = await updateInvoiceStatus(body.invoiceId, "cancelled", adminContext.userId);
+        const cancelBody = body as CancelInvoiceRequestBody;
+        const invoice = await updateInvoiceStatus(cancelBody.invoiceId, "cancelled", adminContext.userId);
         return res.status(200).json({ success: true, invoice });
       }
 
