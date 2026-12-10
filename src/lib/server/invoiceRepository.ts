@@ -21,6 +21,20 @@ type InvoiceListFilters = {
   issueDateTo?: string;
 };
 
+export async function listInvoiceBusinesses() {
+  const admin = createServiceClient();
+  const { data, error } = await admin
+    .from("businesses")
+    .select("id, business_name")
+    .order("business_name", { ascending: true });
+
+  if (error) {
+    throw new Error("Could not load invoice businesses");
+  }
+
+  return data ?? [];
+}
+
 export async function listInvoices(filters: InvoiceListFilters = {}) {
   const admin = createServiceClient();
 

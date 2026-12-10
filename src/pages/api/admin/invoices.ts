@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { requireInvoiceSuperAdminAccess } from "@/lib/server/invoiceAdminAccess";
-import { createInvoice, listInvoices, updateInvoice, updateInvoiceStatus } from "@/lib/server/invoiceRepository";
+import { createInvoice, listInvoiceBusinesses, listInvoices, updateInvoice, updateInvoiceStatus } from "@/lib/server/invoiceRepository";
 import type { InvoiceFormInput, InvoiceStatus } from "@/lib/invoices";
 
 type InvoiceAdminRequestBody =
@@ -14,15 +14,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const adminContext = await requireInvoiceSuperAdminAccess(req);
 
     if (req.method === "GET") {
-      const invoices = await listInvoices({
-        businessId: typeof req.query.businessId === "string" ? req.query.businessId : "",
-        status: typeof req.query.status === "string" ? req.query.status as InvoiceStatus : "",
-        search: typeof req.query.search === "string" ? req.query.search : "",
-        issueDateFrom: typeof req.query.issueDateFrom === "string" ? req.query.issueDateFrom : "",
-        issueDateTo: typeof req.query.issueDateTo === "string" ? req.query.issueDateTo : "",
-      });
+      const [invoices, businesses] = await Promise.all([
+        listInvoices({
+          businessId: typeof req.query.businessId === "string" ? req.query.businessId : "",
+          status: typeof req.query.status === "string" ? req.query.status as InvoiceStatus : "",
+          search: typeof req.query.search === "string" ? req.query.search : "",
+          issueDateFrom: typeof req.query.issueDateFrom === "string" ? req.query.issueDateFrom : "",
+          issueDateTo: typeof req.query.issueDateTo === "string" ? req.query.issueDateTo : "",
+        }),
+        listInvoiceBusinesses(),
+      ]);
 
-      return res.status(200).json({ success: true, invoices });
+      return res.status(200).json({ success: true, invoices, businesses });
     }
 
     if (req.method === "POST") {
