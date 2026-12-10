@@ -22,8 +22,8 @@ Constraints:
 - [x] Build the standalone Business Admin invoice page with invoice history and PDF actions
 - [x] Show isolated invoice notifications and acknowledgement actions
 - [x] Add desktop Invoices entry beside What's New with unread and NEW indicators
-- [ ] Move the mobile Invoices entry out of What's New and into the existing mobile navigation menu
-- [ ] Ensure mobile shows one invoice entry only, with icon, NEW indicator, and unread badge
+- [x] Move the mobile Invoices entry out of What's New and into the existing mobile navigation menu
+- [x] Ensure mobile shows one invoice entry only, with icon, NEW indicator, and unread badge
 - [ ] Validate the isolated navigation behavior change
 
 ## Acceptance

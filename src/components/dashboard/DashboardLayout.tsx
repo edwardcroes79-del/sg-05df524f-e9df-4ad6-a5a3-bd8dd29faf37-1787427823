@@ -24,6 +24,7 @@ import {
   BarChart3,
   MapPin,
   Palette,
+  FileText,
   MessageCircle,
   type LucideIcon
 } from "lucide-react";
@@ -1173,6 +1174,43 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 </Link>
               );
             })}
+
+            {invoiceNavigationVisible && (
+              <Link
+                href="/dashboard/invoices"
+                className="lg:hidden"
+                onClick={() => {
+                  setIsMobileOpen(false);
+                  setShowInvoiceNewIndicator(false);
+                }}
+              >
+                <span
+                  className={`
+                    flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-colors
+                    ${router.pathname === "/dashboard/invoices"
+                      ? "bg-primary/10 text-primary"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"}
+                  `}
+                >
+                  <FileText className="h-5 w-5" />
+                  <span>Invoices</span>
+                  {(showInvoiceNewIndicator || invoiceUnreadCount > 0) && (
+                    <span className="ml-auto flex items-center gap-2">
+                      {showInvoiceNewIndicator && (
+                        <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-accent-foreground">
+                          NEW
+                        </span>
+                      )}
+                      {invoiceUnreadCount > 0 && (
+                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">
+                          {invoiceUnreadCount > 99 ? "99+" : invoiceUnreadCount}
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </span>
+              </Link>
+            )}
           </nav>
           
           <div className="p-4 border-t border-border bg-card mt-auto shrink-0">
@@ -1312,34 +1350,6 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             <div className="space-y-8">
               <div>
                 <div className="space-y-4">
-                  {invoiceNavigationVisible && (
-                    <div className="p-4 rounded-xl border border-border bg-background shadow-sm">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="space-y-2">
-                          <div className="flex items-center gap-2">
-                            <CreditCard className="h-5 w-5 text-primary" />
-                            <h4 className="font-semibold text-foreground">Invoices</h4>
-                            {showInvoiceNewIndicator && (
-                              <span className="text-[10px] font-bold bg-primary text-primary-foreground px-2 py-1 rounded-full uppercase">
-                                NEW
-                              </span>
-                            )}
-                            {invoiceUnreadCount > 0 && (
-                              <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">
-                                {invoiceUnreadCount > 99 ? "99+" : invoiceUnreadCount}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-sm text-muted-foreground">
-                            View and download invoices assigned to your business.
-                          </p>
-                        </div>
-                        <Button asChild size="sm" onClick={() => { setIsWhatsNewOpen(false); setShowInvoiceNewIndicator(false); }}>
-                          <Link href="/dashboard/invoices">Open</Link>
-                        </Button>
-                      </div>
-                    </div>
-                  )}
                   <div className="p-4 rounded-xl border border-primary/20 bg-primary/5 shadow-sm">
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-2">
