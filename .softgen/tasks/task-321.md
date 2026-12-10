@@ -23,12 +23,21 @@ Constraints:
 - Do not change shared auth or role logic.
 - Enforce access both server-side and via RLS.
 
+Current implementation evidence:
+- New migration: `supabase/migrations/20261210172858_invoice_management_module.sql`
+- New standalone validation/types helper: `src/lib/invoices.ts`
+- New Business Admin access helper: `src/lib/server/businessInvoiceAccess.ts`
+- New Super Admin access helper: `src/lib/server/invoiceAdminAccess.ts`
+- New isolated invoice repository logic: `src/lib/server/invoiceRepository.ts`
+- New Super Admin invoice API: `src/pages/api/admin/invoices.ts`
+- New Business Admin invoice API: `src/pages/api/business/invoices.ts`
+
 ## Checklist
-- [ ] Add a dedicated migration for invoice tables, indexes, helper functions, and RLS on new objects only
-- [ ] Create isolated server-side access helpers for invoice APIs
-- [ ] Create Super Admin invoice APIs for list, create, edit, cancel, and mark paid
-- [ ] Create Business Admin invoice APIs for own-business listing, notification counts, acknowledgement, and feature discovery
-- [ ] Validate duplicate invoice numbers per business and safe external PDF URLs
+- [x] Add a dedicated migration for invoice tables, indexes, helper functions, and RLS on new objects only
+- [x] Create isolated server-side access helpers for invoice APIs
+- [x] Create Super Admin invoice APIs for list, create, edit, cancel, and mark paid
+- [x] Create Business Admin invoice APIs for own-business listing, notification counts, acknowledgement, and feature discovery
+- [x] Validate duplicate invoice numbers per business and safe external PDF URLs
 - [ ] Validate with check_for_errors
 
 ## Acceptance
