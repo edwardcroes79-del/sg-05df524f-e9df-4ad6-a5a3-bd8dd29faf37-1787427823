@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { BUSINESS_PRESENCE_HEARTBEAT_INTERVAL_MS, sendBusinessPresenceHeartbeat, setBusinessPresenceOffline } from "@/services/businessPresenceService";
+import { fetchBusinessInvoices } from "@/services/invoiceService";
 import { 
   LayoutDashboard, 
   Gift, 
@@ -101,6 +102,9 @@ type DashboardLayoutSnapshot = {
   isExpiredContract: boolean;
   securityAlertsVisible: boolean;
   securityUnreadCount: number;
+  invoiceNavigationVisible: boolean;
+  invoiceUnreadCount: number;
+  showInvoiceNewIndicator: boolean;
   quickStampQrEnabled: boolean;
   advancedAnalyticsEnabled: boolean;
   locationsManagementEnabled: boolean;
@@ -166,6 +170,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [corporateBrandingEnabled, setCorporateBrandingEnabled] = useState(false);
   const [securityAlertsVisible, setSecurityAlertsVisible] = useState(false);
   const [securityUnreadCount, setSecurityUnreadCount] = useState(0);
+  const [invoiceNavigationVisible, setInvoiceNavigationVisible] = useState(false);
+  const [invoiceUnreadCount, setInvoiceUnreadCount] = useState(0);
+  const [showInvoiceNewIndicator, setShowInvoiceNewIndicator] = useState(false);
   const [corporateBranding, setCorporateBranding] = useState<CorporateBrandingSettings | null>(null);
   const [dashboardLocations, setDashboardLocations] = useState<DashboardLocation[]>([]);
   const [activeLocationId, setActiveLocationId] = useState("");
@@ -247,6 +254,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     setIsExpiredContract(snapshot.isExpiredContract);
     setSecurityAlertsVisible(snapshot.securityAlertsVisible);
     setSecurityUnreadCount(snapshot.securityUnreadCount);
+    setInvoiceNavigationVisible(snapshot.invoiceNavigationVisible);
+    setInvoiceUnreadCount(snapshot.invoiceUnreadCount);
+    setShowInvoiceNewIndicator(snapshot.showInvoiceNewIndicator);
     setQuickStampQrEnabled(snapshot.quickStampQrEnabled);
     setAdvancedAnalyticsEnabled(snapshot.advancedAnalyticsEnabled);
     setLocationsManagementEnabled(snapshot.locationsManagementEnabled);
@@ -458,6 +468,39 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     };
   }, [business?.id, currentUserId]);
 
+  useEffect(() => {
+    if (!invoiceNavigationVisible || !business?.id || !currentUserId) {
+      setInvoiceUnreadCount(0);
+      setShowInvoiceNewIndicator(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadInvoiceNavigationState = async () => {
+      try {
+        const data = await fetchBusinessInvoices();
+        if (cancelled) return;
+        setInvoiceUnreadCount(Number(data.unreadCount || 0));
+        setShowInvoiceNewIndicator(Boolean(data.showNewIndicator));
+      } catch (invoiceError) {
+        console.error("Invoice navigation summary error:", invoiceError);
+      }
+    };
+
+    const handleInvoiceNavigationRefresh = () => {
+      void loadInvoiceNavigationState();
+    };
+
+    void loadInvoiceNavigationState();
+    window.addEventListener("royalty-invoice-nav-refresh", handleInvoiceNavigationRefresh);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("royalty-invoice-nav-refresh", handleInvoiceNavigationRefresh);
+    };
+  }, [business?.id, currentUserId, invoiceNavigationVisible]);
+
   const checkUserAndBusiness = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
@@ -508,6 +551,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       if (!resolvedBusiness) {
         dashboardLayoutSnapshot = null;
         setHasNoBusiness(true);
+        setInvoiceNavigationVisible(false);
+        setInvoiceUnreadCount(0);
+        setShowInvoiceNewIndicator(false);
         setLoading(false);
         return;
       }
@@ -582,6 +628,31 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         );
       });
 
+      const invoiceAccessPromise = Promise.all([
+        supabase
+          .from("businesses")
+          .select("owner_id")
+          .eq("id", resolvedBusiness.id)
+          .maybeSingle(),
+        supabase
+          .from("business_users")
+          .select("role, status")
+          .eq("business_id", resolvedBusiness.id)
+          .eq("user_id", session.user.id)
+          .eq("status", "active")
+          .in("role", ["owner", "admin", "corporate_admin"])
+          .maybeSingle(),
+      ]).then(([businessOwnerResult, managerRoleResult]) => {
+        if (businessOwnerResult.error || managerRoleResult.error) {
+          return false;
+        }
+
+        return Boolean(
+          !isSuperAdminUser &&
+          (businessOwnerResult.data?.owner_id === session.user.id || managerRoleResult.data)
+        );
+      });
+
       const locationsPromise = entitlementsPromise.then(async (entries) => {
         const entitlements = Object.fromEntries(entries) as Record<typeof entitlementKeys[number], boolean>;
         
@@ -609,6 +680,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
       const [
         canLoadSecurityAlerts,
+        canManageInvoices,
         quickStampResult,
         entitlementEntries,
         brandingValue,
@@ -616,6 +688,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         planResult,
       ] = await Promise.all([
         securityAlertsAccessPromise,
+        invoiceAccessPromise,
         (supabase as any).rpc("business_has_active_quick_stamp_qr", {
           p_business_id: resolvedBusiness.id,
         }),
@@ -694,6 +767,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         isExpiredContract: isExpiredContractValue,
         securityAlertsVisible: securitySummary.visible,
         securityUnreadCount: securitySummary.unreadCount,
+        invoiceNavigationVisible: canManageInvoices,
+        invoiceUnreadCount: 0,
+        showInvoiceNewIndicator: false,
         quickStampQrEnabled: quickStampEnabledValue,
         advancedAnalyticsEnabled: featureEntitlements.advanced_analytics,
         locationsManagementEnabled: locationsEnabledValue,
@@ -1163,6 +1239,28 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground font-bold">1</span>
                 )}
               </Button>
+              {invoiceNavigationVisible && (
+                <Link href="/dashboard/invoices">
+                  <Button
+                    variant={router.pathname === "/dashboard/invoices" ? "default" : "outline"}
+                    className="relative flex items-center gap-2"
+                    onClick={() => setShowInvoiceNewIndicator(false)}
+                  >
+                    <CreditCard className="h-4 w-4" />
+                    <span className="text-sm font-medium">Invoices</span>
+                    {showInvoiceNewIndicator && (
+                      <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-accent-foreground">
+                        NEW
+                      </span>
+                    )}
+                    {invoiceUnreadCount > 0 && (
+                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">
+                        {invoiceUnreadCount > 99 ? "99+" : invoiceUnreadCount}
+                      </span>
+                    )}
+                  </Button>
+                </Link>
+              )}
               <LanguageSelector compact />
               {activeLocationSwitcher}
               <Button
@@ -1214,6 +1312,34 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             <div className="space-y-8">
               <div>
                 <div className="space-y-4">
+                  {invoiceNavigationVisible && (
+                    <div className="p-4 rounded-xl border border-border bg-background shadow-sm">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <CreditCard className="h-5 w-5 text-primary" />
+                            <h4 className="font-semibold text-foreground">Invoices</h4>
+                            {showInvoiceNewIndicator && (
+                              <span className="text-[10px] font-bold bg-primary text-primary-foreground px-2 py-1 rounded-full uppercase">
+                                NEW
+                              </span>
+                            )}
+                            {invoiceUnreadCount > 0 && (
+                              <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">
+                                {invoiceUnreadCount > 99 ? "99+" : invoiceUnreadCount}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            View and download invoices assigned to your business.
+                          </p>
+                        </div>
+                        <Button asChild size="sm" onClick={() => { setIsWhatsNewOpen(false); setShowInvoiceNewIndicator(false); }}>
+                          <Link href="/dashboard/invoices">Open</Link>
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                   <div className="p-4 rounded-xl border border-primary/20 bg-primary/5 shadow-sm">
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-2">

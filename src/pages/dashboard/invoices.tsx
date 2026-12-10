@@ -1,5 +1,10 @@
 import { BusinessInvoicesPage } from "@/components/invoices/BusinessInvoicesPage";
+import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 
 export default function DashboardInvoicesRoute() {
-  return <BusinessInvoicesPage />;
+  return (
+    <DashboardLayout>
+      <BusinessInvoicesPage />
+    </DashboardLayout>
+  );
 }

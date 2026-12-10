@@ -4211,18 +4211,26 @@ export default function AdminDashboard() {
           </div>
 
           <Tabs value={activeAdminTab} onValueChange={setActiveAdminTab} className="flex min-h-0 flex-1 flex-col space-y-6">
-            <TabsList className="bg-muted p-1 rounded-lg flex-wrap h-auto shrink-0 overflow-x-auto">
-              <TabsTrigger value="merchants">{t("admin.tabs.merchants")}</TabsTrigger>
-              <TabsTrigger value="payments">{t("admin.tabs.payments")}</TabsTrigger>
-              <TabsTrigger value="setup_requests">Setup Requests</TabsTrigger>
-              <TabsTrigger value="plans">{t("admin.tabs.plans")}</TabsTrigger>
-              <TabsTrigger value="addons">{t("admin.tabs.addons")}</TabsTrigger>
-              <TabsTrigger value="customers">{t("admin.tabs.customers")}</TabsTrigger>
-              <TabsTrigger value="payment_settings">{t("admin.tabs.paymentSettings")}</TabsTrigger>
-              <TabsTrigger value="website">{t("admin.tabs.website")}</TabsTrigger>
-              <TabsTrigger value="security">{t("admin.tabs.security")}</TabsTrigger>
-              <TabsTrigger value="backups">{t("admin.tabs.backups")}</TabsTrigger>
-            </TabsList>
+            <div className="flex flex-wrap items-center gap-3">
+              <TabsList className="bg-muted p-1 rounded-lg flex-wrap h-auto shrink-0 overflow-x-auto">
+                <TabsTrigger value="merchants">{t("admin.tabs.merchants")}</TabsTrigger>
+                <TabsTrigger value="payments">{t("admin.tabs.payments")}</TabsTrigger>
+                <TabsTrigger value="setup_requests">Setup Requests</TabsTrigger>
+                <TabsTrigger value="plans">{t("admin.tabs.plans")}</TabsTrigger>
+                <TabsTrigger value="addons">{t("admin.tabs.addons")}</TabsTrigger>
+                <TabsTrigger value="customers">{t("admin.tabs.customers")}</TabsTrigger>
+                <TabsTrigger value="payment_settings">{t("admin.tabs.paymentSettings")}</TabsTrigger>
+                <TabsTrigger value="website">{t("admin.tabs.website")}</TabsTrigger>
+                <TabsTrigger value="security">{t("admin.tabs.security")}</TabsTrigger>
+                <TabsTrigger value="backups">{t("admin.tabs.backups")}</TabsTrigger>
+              </TabsList>
+              <Link href="/admin/invoices">
+                <Button variant="outline" size="sm" className="gap-2 shrink-0">
+                  <CreditCard className="h-4 w-4" />
+                  Invoices
+                </Button>
+              </Link>
+            </div>
 
             <TabsContent value="merchants" className="min-h-0">
               <div className="overflow-x-auto overscroll-contain">
