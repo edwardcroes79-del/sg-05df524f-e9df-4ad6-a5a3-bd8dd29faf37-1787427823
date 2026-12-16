@@ -873,6 +873,49 @@ export default function AdminDashboard() {
     }
   };
 
+  const fetchCustomersPage = useCallback(async (page: number) => {
+    try {
+      setCustomersLoading(true);
+
+      const safePage = Math.max(1, page);
+      const from = (safePage - 1) * ADMIN_CUSTOMERS_PAGE_SIZE;
+      const to = from + ADMIN_CUSTOMERS_PAGE_SIZE - 1;
+
+      const { data, count, error } = await supabase
+        .from("customers")
+        .select("id, user_id, name, email, phone, avatar, created_at", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .range(from, to);
+
+      if (error) {
+        throw error;
+      }
+
+      const totalCount = count || 0;
+      const totalPages = Math.max(1, Math.ceil(totalCount / ADMIN_CUSTOMERS_PAGE_SIZE));
+      const normalizedPage = Math.min(safePage, totalPages);
+
+      if (normalizedPage !== safePage) {
+        setCustomersPage(normalizedPage);
+        return;
+      }
+
+      setCustomers(data || []);
+      setCustomersTotalCount(totalCount);
+    } catch (customerError) {
+      console.error("Error fetching paginated customers:", customerError);
+      setCustomers([]);
+      setCustomersTotalCount(0);
+    } finally {
+      setCustomersLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isAdmin !== true) return;
+    void fetchCustomersPage(customersPage);
+  }, [customersPage, fetchCustomersPage, isAdmin]);
+
   const fetchMfaFactors = async () => {
     const { data, error } = await supabase.auth.mfa.listFactors();
     if (!error && data && data.totp) {
@@ -1327,36 +1370,11 @@ export default function AdminDashboard() {
         paymentsResult,
         notificationReadsResult,
         contractRemindersResult,
-        (async () => {
-          if (!accessToken) return null;
-          const unconfirmedResponse = await fetch("/api/admin/unconfirmed-users", {
-            headers: {
-              "Authorization": `Bearer ${accessToken}`,
-            },
-          });
-          if (!unconfirmedResponse.ok) return [] as UnconfirmedAuthUser[];
-          const unconfirmedJson = await unconfirmedResponse.json();
-          return (unconfirmedJson.users || []) as UnconfirmedAuthUser[];
-        })(),
-        Promise.all([
-          supabase.from("businesses").select("*", { count: "exact", head: true }),
-          supabase.from("customers").select("*", { count: "exact", head: true }),
-          supabase.from("stamp_transactions").select("*", { count: "exact", head: true }),
-        ]),
-        supabase
-          .from("website_settings")
-          .select("value")
-          .eq("key", "footer")
-          .maybeSingle(),
-        supabase
-          .from("website_pages")
-          .select("*")
-          .order("title"),
-        supabase
-          .from("website_settings")
-          .select("value")
-          .eq("key", "bank_details")
-          .maybeSingle(),
+        unconfirmedResult,
+        countsResult,
+        footerResult,
+        pagesResult,
+        bankResult,
       ] = await Promise.allSettled([
         apiListOrEmpty("/api/admin/plans", "plans", t("admin.api.failedLoadPlans")),
         apiListOrEmpty("/api/admin/addons", "addons", t("admin.api.failedLoadAddons")),
@@ -1419,6 +1437,31 @@ export default function AdminDashboard() {
           .eq("recipient_type", "super_admin")
           .order("created_at", { ascending: false })
           .limit(50),
+        (async () => {
+          if (!accessToken) return null;
+          const unconfirmedResponse = await fetch("/api/admin/unconfirmed-users", {
+            headers: {
+              "Authorization": `Bearer ${accessToken}`,
+            },
+          });
+          if (!unconfirmedResponse.ok) return [] as UnconfirmedAuthUser[];
+          const unconfirmedJson = await unconfirmedResponse.json();
+          return (unconfirmedJson.users || []) as UnconfirmedAuthUser[];
+        })(),
+        Promise.all([
+          supabase.from("businesses").select("*", { count: "exact", head: true }),
+          supabase.from("customers").select("*", { count: "exact", head: true }),
+          supabase.from("stamp_transactions").select("*", { count: "exact", head: true }),
+        ]),
+        supabase
+          .from("website_settings")
+          .select("value")
+          .eq("key", "footer")
+          .maybeSingle(),
+        supabase
+          .from("website_pages")
+          .select("*")
+          .order("title"),
         supabase
           .from("website_settings")
           .select("value")
@@ -5640,7 +5683,15 @@ export default function AdminDashboard() {
                 </div>
                 <div className="overflow-x-auto overscroll-contain">
                   <Table>
-                    <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Email</TableHead><TableHead>Phone</TableHead><TableHead>Created</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Email</TableHead>
+                        <TableHead>Phone</TableHead>
+                        <TableHead>Created</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
                     <TableBody>
                       {customersLoading ? (
                         <TableRow>
@@ -5653,21 +5704,27 @@ export default function AdminDashboard() {
                         </TableRow>
                       ) : (
                         <>
-                       {customers.map((customer) => (
-                         <TableRow key={customer.id}>
-                           <TableCell className="font-semibold">{customer.name || "Unnamed customer"}</TableCell>
-                           <TableCell>{customer.email || "-"}</TableCell>
-                           <TableCell>{customer.phone || "-"}</TableCell>
-                           <TableCell>{new Date(customer.created_at).toLocaleString(locale)}</TableCell>
-                           <TableCell className="text-right">
-                             <Button type="button" variant="destructive" size="sm" onClick={() => setCustomerToDelete(customer)}>
-                               <Trash2 className="mr-2 h-4 w-4" /> Delete
-                             </Button>
-                           </TableCell>
-                         </TableRow>
-                       ))}
-                       {customers.length === 0 && <TableRow><TableCell colSpan={5} className="py-6 text-center text-muted-foreground">No customers available yet.</TableCell></TableRow>}
-                         </>
+                          {customers.map((customer) => (
+                            <TableRow key={customer.id}>
+                              <TableCell className="font-semibold">{customer.name || "Unnamed customer"}</TableCell>
+                              <TableCell>{customer.email || "-"}</TableCell>
+                              <TableCell>{customer.phone || "-"}</TableCell>
+                              <TableCell>{new Date(customer.created_at).toLocaleString(locale)}</TableCell>
+                              <TableCell className="text-right">
+                                <Button type="button" variant="destructive" size="sm" onClick={() => setCustomerToDelete(customer)}>
+                                  <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                          {customers.length === 0 && (
+                            <TableRow>
+                              <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
+                                No customers available yet.
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </>
                       )}
                     </TableBody>
                   </Table>
