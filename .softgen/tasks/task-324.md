@@ -1,6 +1,6 @@
 ---
 title: Super Admin customers pagination
-status: in_progress
+status: done
 priority: high
 type: feature
 tags: [admin, customers, pagination]
@@ -34,7 +34,7 @@ Implemented approach:
 - [x] Implement database-backed pagination with page size, total count, and page navigation
 - [x] Preserve newest-first ordering and search behavior across pages
 - [x] Refresh the current page and total after customer deletion
-- [ ] Validate with check_for_errors
+- [x] Validate with check_for_errors
 
 ## Acceptance
 Super Admin can browse all customers across multiple pages from the existing Customers section.
