@@ -374,6 +374,7 @@ function getUnconfirmedAuthUserId(user: UnconfirmedAuthUser | null) {
 
 const PRESENCE_ONLINE_WINDOW_MS = 5 * 60 * 1000;
 const PRESENCE_STALE_REFRESH_INTERVAL_MS = 30 * 1000;
+const ADMIN_CUSTOMERS_PAGE_SIZE = 25;
 
 function parsePresenceTimestamp(value: string | null | undefined) {
   if (!value) return 0;
@@ -429,6 +430,9 @@ export default function AdminDashboard() {
   const [contractReminders, setContractReminders] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
+  const [customersPage, setCustomersPage] = useState(1);
+  const [customersTotalCount, setCustomersTotalCount] = useState(0);
+  const [customersLoading, setCustomersLoading] = useState(false);
   const [unconfirmedUsers, setUnconfirmedUsers] = useState<UnconfirmedAuthUser[]>([]);
   const [resendingConfirmationId, setResendingConfirmationId] = useState<string | null>(null);
   const [unconfirmedUserToDelete, setUnconfirmedUserToDelete] = useState<UnconfirmedAuthUser | null>(null);
@@ -1323,12 +1327,36 @@ export default function AdminDashboard() {
         paymentsResult,
         notificationReadsResult,
         contractRemindersResult,
-        customersResult,
-        unconfirmedResult,
-        countsResult,
-        footerResult,
-        pagesResult,
-        bankResult,
+        (async () => {
+          if (!accessToken) return null;
+          const unconfirmedResponse = await fetch("/api/admin/unconfirmed-users", {
+            headers: {
+              "Authorization": `Bearer ${accessToken}`,
+            },
+          });
+          if (!unconfirmedResponse.ok) return [] as UnconfirmedAuthUser[];
+          const unconfirmedJson = await unconfirmedResponse.json();
+          return (unconfirmedJson.users || []) as UnconfirmedAuthUser[];
+        })(),
+        Promise.all([
+          supabase.from("businesses").select("*", { count: "exact", head: true }),
+          supabase.from("customers").select("*", { count: "exact", head: true }),
+          supabase.from("stamp_transactions").select("*", { count: "exact", head: true }),
+        ]),
+        supabase
+          .from("website_settings")
+          .select("value")
+          .eq("key", "footer")
+          .maybeSingle(),
+        supabase
+          .from("website_pages")
+          .select("*")
+          .order("title"),
+        supabase
+          .from("website_settings")
+          .select("value")
+          .eq("key", "bank_details")
+          .maybeSingle(),
       ] = await Promise.allSettled([
         apiListOrEmpty("/api/admin/plans", "plans", t("admin.api.failedLoadPlans")),
         apiListOrEmpty("/api/admin/addons", "addons", t("admin.api.failedLoadAddons")),
@@ -1392,36 +1420,6 @@ export default function AdminDashboard() {
           .order("created_at", { ascending: false })
           .limit(50),
         supabase
-          .from("customers")
-          .select("id, user_id, name, email, phone, avatar, created_at")
-          .order("created_at", { ascending: false })
-          .limit(100),
-        (async () => {
-          if (!accessToken) return null;
-          const unconfirmedResponse = await fetch("/api/admin/unconfirmed-users", {
-            headers: {
-              "Authorization": `Bearer ${accessToken}`,
-            },
-          });
-          if (!unconfirmedResponse.ok) return [] as UnconfirmedAuthUser[];
-          const unconfirmedJson = await unconfirmedResponse.json();
-          return (unconfirmedJson.users || []) as UnconfirmedAuthUser[];
-        })(),
-        Promise.all([
-          supabase.from("businesses").select("*", { count: "exact", head: true }),
-          supabase.from("customers").select("*", { count: "exact", head: true }),
-          supabase.from("stamp_transactions").select("*", { count: "exact", head: true }),
-        ]),
-        supabase
-          .from("website_settings")
-          .select("value")
-          .eq("key", "footer")
-          .maybeSingle(),
-        supabase
-          .from("website_pages")
-          .select("*")
-          .order("title"),
-        supabase
           .from("website_settings")
           .select("value")
           .eq("key", "bank_details")
@@ -1463,8 +1461,6 @@ export default function AdminDashboard() {
       setNotificationClears(clearsMap);
 
       setContractReminders(settledValue(contractRemindersResult, "contract reminders")?.data || []);
-
-      setCustomers(settledValue(customersResult, "customers")?.data || []);
 
       const unconfirmedData = settledValue(unconfirmedResult, "unconfirmed users");
       if (unconfirmedData !== null) {
@@ -1526,10 +1522,12 @@ export default function AdminDashboard() {
           additionalInstructions: val.additionalInstructions || "",
         });
       }
+
+      await fetchCustomersPage(customersPage);
     } catch (err) {
       console.error("Error fetching admin data:", err);
     }
-  };
+  }, [customersPage, fetchCustomersPage, t]);
 
   const pendingBusinessRegistrations = businesses.filter((business) => business.status === "pending");
 
@@ -3220,8 +3218,17 @@ export default function AdminDashboard() {
         description: result.message || t("admin.customers.deletedDescription", { name: customerToDelete.name }),
       });
 
+      const nextTotalCount = Math.max(0, customersTotalCount - 1);
+      const nextLastPage = Math.max(1, Math.ceil(nextTotalCount / ADMIN_CUSTOMERS_PAGE_SIZE));
+      const nextPage = Math.min(customersPage, nextLastPage);
+
       setCustomerToDelete(null);
-      await fetchAdminData();
+      setCustomersTotalCount(nextTotalCount);
+      if (nextPage !== customersPage) {
+        setCustomersPage(nextPage);
+      } else {
+        await fetchCustomersPage(nextPage);
+      }
     } catch (err: any) {
       toast({
         title: t("admin.delete.failed"),
@@ -3901,6 +3908,15 @@ export default function AdminDashboard() {
   };
 
   const selectedManualReminderBusiness = manualReminderBusinesses.find((business) => business.businessId === selectedManualReminderBusinessId) || null;
+  const customersTotalPages = Math.max(1, Math.ceil(customersTotalCount / ADMIN_CUSTOMERS_PAGE_SIZE));
+  const customersPageStart = customersTotalCount === 0 ? 0 : (customersPage - 1) * ADMIN_CUSTOMERS_PAGE_SIZE + 1;
+  const customersPageEnd = Math.min(customersPage * ADMIN_CUSTOMERS_PAGE_SIZE, customersTotalCount);
+  const customerPageNumbers = Array.from({ length: customersTotalPages }, (_, index) => index + 1).filter((pageNumber) => {
+    return Math.abs(pageNumber - customersPage) <= 2 || pageNumber === 1 || pageNumber === customersTotalPages;
+  });
+  const visibleCustomerPageNumbers = customerPageNumbers.filter((pageNumber, index, array) => {
+    return index === 0 || pageNumber !== array[index - 1];
+  });
 
   const filteredManualReminderBusinesses = manualReminderBusinesses.filter((business) => {
     const search = manualReminderSearch.trim().toLowerCase();
@@ -5573,27 +5589,86 @@ export default function AdminDashboard() {
             <Card>
               <CardHeader>
                 <CardTitle>{t("admin.customers.title")}</CardTitle>
-                <CardDescription>Real customer accounts currently stored in Supabase.</CardDescription>
+                <CardDescription>
+                  Real customer accounts currently stored in Supabase. Showing {customersPageStart}-{customersPageEnd} of {customersTotalCount} total customers.
+                </CardDescription>
               </CardHeader>
               <CardContent>
+                <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                  <div className="text-sm text-muted-foreground">
+                    Page {customersPage} of {customersTotalPages}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCustomersPage((current) => Math.max(1, current - 1))}
+                      disabled={customersLoading || customersPage === 1}
+                    >
+                      Previous
+                    </Button>
+                    {visibleCustomerPageNumbers.map((pageNumber, index) => {
+                      const previousPage = visibleCustomerPageNumbers[index - 1];
+                      const showGap = index > 0 && previousPage && pageNumber - previousPage > 1;
+
+                      return (
+                        <div key={pageNumber} className="flex items-center gap-2">
+                          {showGap && <span className="px-1 text-sm text-muted-foreground">…</span>}
+                          <Button
+                            type="button"
+                            variant={pageNumber === customersPage ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => setCustomersPage(pageNumber)}
+                            disabled={customersLoading}
+                          >
+                            {pageNumber}
+                          </Button>
+                        </div>
+                      );
+                    })}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCustomersPage((current) => Math.min(customersTotalPages, current + 1))}
+                      disabled={customersLoading || customersPage === customersTotalPages}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
                 <div className="overflow-x-auto overscroll-contain">
                   <Table>
                     <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Email</TableHead><TableHead>Phone</TableHead><TableHead>Created</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
                     <TableBody>
-                      {customers.map((customer) => (
-                        <TableRow key={customer.id}>
-                          <TableCell className="font-semibold">{customer.name || "Unnamed customer"}</TableCell>
-                          <TableCell>{customer.email || "-"}</TableCell>
-                          <TableCell>{customer.phone || "-"}</TableCell>
-                          <TableCell>{new Date(customer.created_at).toLocaleString(locale)}</TableCell>
-                          <TableCell className="text-right">
-                            <Button type="button" variant="destructive" size="sm" onClick={() => setCustomerToDelete(customer)}>
-                              <Trash2 className="mr-2 h-4 w-4" /> Delete
-                            </Button>
+                      {customersLoading ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
+                            <div className="flex items-center justify-center gap-2">
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              Loading customers...
+                            </div>
                           </TableCell>
                         </TableRow>
-                      ))}
-                      {customers.length === 0 && <TableRow><TableCell colSpan={5} className="py-6 text-center text-muted-foreground">No customers available yet.</TableCell></TableRow>}
+                      ) : (
+                        <>
+                       {customers.map((customer) => (
+                         <TableRow key={customer.id}>
+                           <TableCell className="font-semibold">{customer.name || "Unnamed customer"}</TableCell>
+                           <TableCell>{customer.email || "-"}</TableCell>
+                           <TableCell>{customer.phone || "-"}</TableCell>
+                           <TableCell>{new Date(customer.created_at).toLocaleString(locale)}</TableCell>
+                           <TableCell className="text-right">
+                             <Button type="button" variant="destructive" size="sm" onClick={() => setCustomerToDelete(customer)}>
+                               <Trash2 className="mr-2 h-4 w-4" /> Delete
+                             </Button>
+                           </TableCell>
+                         </TableRow>
+                       ))}
+                       {customers.length === 0 && <TableRow><TableCell colSpan={5} className="py-6 text-center text-muted-foreground">No customers available yet.</TableCell></TableRow>}
+                         </>
+                      )}
                     </TableBody>
                   </Table>
                 </div>

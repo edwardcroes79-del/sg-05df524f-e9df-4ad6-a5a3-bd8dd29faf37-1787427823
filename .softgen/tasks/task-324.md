@@ -17,12 +17,23 @@ Constraints:
 - Do not modify registration, auth, other admin sections, dashboard totals, unrelated tables, or RLS.
 - Do not add migrations or new tables.
 
+Investigation:
+- Root cause found in `src/pages/admin/index.tsx`: the Customers tab was populated via `.from("customers").select(...).order("created_at", { ascending: false }).limit(100)`, which hard-capped the list to the 100 newest customer records.
+- Older records were not hidden by the table UI; they were never fetched from Supabase.
+- Delete is wired in the same page through `/api/admin/delete-customer`, so pagination must refresh after delete on the current page.
+
+Implemented approach:
+- Replace the fixed customer limit with a dedicated paginated customer loader using Supabase `.range(from, to)` and `count: "exact"`.
+- Keep newest-first ordering.
+- Add current page, total count, previous/next, and page-number controls inside the existing Customers card only.
+- Recompute the active page after delete so the table and totals stay correct.
+
 ## Checklist
-- [ ] Inspect the current Super Admin customers query, ordering, and record limit
-- [ ] Identify where search and delete are wired into the customers table
-- [ ] Implement database-backed pagination with page size, total count, and page navigation
-- [ ] Preserve newest-first ordering and search behavior across pages
-- [ ] Refresh the current page and total after customer deletion
+- [x] Inspect the current Super Admin customers query, ordering, and record limit
+- [x] Identify where search and delete are wired into the customers table
+- [x] Implement database-backed pagination with page size, total count, and page navigation
+- [x] Preserve newest-first ordering and search behavior across pages
+- [x] Refresh the current page and total after customer deletion
 - [ ] Validate with check_for_errors
 
 ## Acceptance
