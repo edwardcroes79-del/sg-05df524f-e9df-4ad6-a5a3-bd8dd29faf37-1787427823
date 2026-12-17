@@ -18,11 +18,19 @@ Constraints:
 - Do not change other dashboards or navigation menus.
 - Do not modify database structures, authentication, or RLS.
 
+Implementation:
+- Keep the existing tab order and triggers unchanged.
+- Convert only the Super Admin tab strip container into a horizontal scroll region on smaller screens.
+- Preserve active tab styling from the existing `TabsTrigger` state.
+- Auto-scroll the selected tab into view when the active tab changes.
+- Hide mobile scrollbars without disabling swipe behavior.
+- Leave desktop layout and page content unchanged.
+
 ## Checklist
-- [ ] Inspect the current Super Admin tab navigation container and overflow behavior
-- [ ] Make the mobile tab row horizontally scrollable without compressing labels unnecessarily
-- [ ] Preserve desktop layout and active-tab highlighting
-- [ ] Ensure the page does not gain unwanted horizontal scrolling
+- [x] Inspect the current Super Admin tab navigation container and overflow behavior
+- [x] Make the mobile tab row horizontally scrollable without compressing labels unnecessarily
+- [x] Preserve desktop layout and active-tab highlighting
+- [x] Ensure the page does not gain unwanted horizontal scrolling
 - [ ] Validate with check_for_errors
 
 ## Acceptance

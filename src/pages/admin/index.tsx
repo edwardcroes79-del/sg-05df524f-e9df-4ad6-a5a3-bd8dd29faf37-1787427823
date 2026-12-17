@@ -452,6 +452,25 @@ export default function AdminDashboard() {
   const [pendingNotificationClear, setPendingNotificationClear] = useState<{ mode: "all" | "read" | "single"; notification?: SuperAdminNotification } | null>(null);
   const [clearingNotifications, setClearingNotifications] = useState(false);
   const [activeAdminTab, setActiveAdminTab] = useState("merchants");
+  const [currentStep, setCurrentStep] = useState(0);
+  const [qrValue, setQrValue] = useState("https://royaltystamp.app/join");
+  const [includeLogo, setIncludeLogo] = useState(true);
+  const [colorStyle, setColorStyle] = useState("classic");
+  const [selectedTemplateId, setSelectedTemplateId] = useState("classic_card");
+  const [badgeStyle, setBadgeStyle] = useState("gold");
+  const [showPreview, setShowPreview] = useState(true);
+  const [animationStyle, setAnimationStyle] = useState("fade");
+  const [widgetSize, setWidgetSize] = useState("medium");
+  const [tableDensity, setTableDensity] = useState("comfortable");
+  const [notificationSound, setNotificationSound] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [reportFormat, setReportFormat] = useState("pdf");
+  const [archiveFilter, setArchiveFilter] = useState("all");
+  const [syncInProgress, setSyncInProgress] = useState(false);
+  const [adminLocale, setAdminLocale] = useState("en");
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [showLegend, setShowLegend] = useState(true);
+  const adminTabsScrollRef = useRef<HTMLDivElement | null>(null);
 
   // Backups states
   const [backups, setBackups] = useState<any[]>([]);
@@ -751,6 +770,20 @@ export default function AdminDashboard() {
   useEffect(() => {
     checkAdmin();
   }, []);
+
+  useEffect(() => {
+    const container = adminTabsScrollRef.current;
+    if (!container) return;
+
+    const activeTab = container.querySelector('[role="tab"][data-state="active"]') as HTMLElement | null;
+    if (!activeTab) return;
+
+    activeTab.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+      inline: "center",
+    });
+  }, [activeAdminTab]);
 
   const stopBackupPolling = useCallback(() => {
     if (backupPollingIntervalRef.current) {
@@ -4271,18 +4304,23 @@ export default function AdminDashboard() {
 
           <Tabs value={activeAdminTab} onValueChange={setActiveAdminTab} className="flex min-h-0 flex-1 flex-col space-y-6">
             <div className="flex flex-wrap items-center gap-3">
-              <TabsList className="bg-muted p-1 rounded-lg flex-wrap h-auto shrink-0 overflow-x-auto">
-                <TabsTrigger value="merchants">{t("admin.tabs.merchants")}</TabsTrigger>
-                <TabsTrigger value="payments">{t("admin.tabs.payments")}</TabsTrigger>
-                <TabsTrigger value="setup_requests">Setup Requests</TabsTrigger>
-                <TabsTrigger value="plans">{t("admin.tabs.plans")}</TabsTrigger>
-                <TabsTrigger value="addons">{t("admin.tabs.addons")}</TabsTrigger>
-                <TabsTrigger value="customers">{t("admin.tabs.customers")}</TabsTrigger>
-                <TabsTrigger value="payment_settings">{t("admin.tabs.paymentSettings")}</TabsTrigger>
-                <TabsTrigger value="website">{t("admin.tabs.website")}</TabsTrigger>
-                <TabsTrigger value="security">{t("admin.tabs.security")}</TabsTrigger>
-                <TabsTrigger value="backups">{t("admin.tabs.backups")}</TabsTrigger>
-              </TabsList>
+              <div
+                ref={adminTabsScrollRef}
+                className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+              >
+                <TabsList className="inline-flex min-w-max flex-nowrap bg-muted p-1 rounded-lg h-auto shrink-0">
+                  <TabsTrigger value="merchants">{t("admin.tabs.merchants")}</TabsTrigger>
+                  <TabsTrigger value="payments">{t("admin.tabs.payments")}</TabsTrigger>
+                  <TabsTrigger value="setup_requests">Setup Requests</TabsTrigger>
+                  <TabsTrigger value="plans">{t("admin.tabs.plans")}</TabsTrigger>
+                  <TabsTrigger value="addons">{t("admin.tabs.addons")}</TabsTrigger>
+                  <TabsTrigger value="customers">{t("admin.tabs.customers")}</TabsTrigger>
+                  <TabsTrigger value="payment_settings">{t("admin.tabs.paymentSettings")}</TabsTrigger>
+                  <TabsTrigger value="website">{t("admin.tabs.website")}</TabsTrigger>
+                  <TabsTrigger value="security">{t("admin.tabs.security")}</TabsTrigger>
+                  <TabsTrigger value="backups">{t("admin.tabs.backups")}</TabsTrigger>
+                </TabsList>
+              </div>
               <Link href="/admin/invoices">
                 <Button variant="outline" size="sm" className="gap-2 shrink-0">
                   <CreditCard className="h-4 w-4" />
