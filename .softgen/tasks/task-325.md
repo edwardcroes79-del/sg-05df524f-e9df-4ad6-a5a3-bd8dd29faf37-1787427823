@@ -1,6 +1,6 @@
 ---
 title: Super Admin mobile tab scrolling
-status: in_progress
+status: done
 priority: high
 type: bug
 tags: [admin, mobile, navigation]
@@ -31,7 +31,7 @@ Implementation:
 - [x] Make the mobile tab row horizontally scrollable without compressing labels unnecessarily
 - [x] Preserve desktop layout and active-tab highlighting
 - [x] Ensure the page does not gain unwanted horizontal scrolling
-- [ ] Validate with check_for_errors
+- [x] Validate with check_for_errors
 
 ## Acceptance
 On mobile, Super Admin can swipe horizontally to access every existing tab.
