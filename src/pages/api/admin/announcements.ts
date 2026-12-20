@@ -3,11 +3,16 @@ import { requireSuperAdmin } from "@/lib/server/adminAuth";
 import { createAnnouncement, deleteAnnouncement, listAnnouncements, setAnnouncementPublished } from "@/lib/server/announcementRepository";
 import type { AnnouncementFormInput } from "@/lib/announcements";
 
+type CreateAnnouncementRequestBody = { action?: "create" } & AnnouncementFormInput;
+type PublishAnnouncementRequestBody = { action: "publish"; announcementId: string };
+type UnpublishAnnouncementRequestBody = { action: "unpublish"; announcementId: string };
+type DeleteAnnouncementRequestBody = { action: "delete"; announcementId: string };
+
 type AnnouncementAdminRequestBody =
-  | ({ action?: "create" } & AnnouncementFormInput)
-  | { action: "publish"; announcementId: string }
-  | { action: "unpublish"; announcementId: string }
-  | { action: "delete"; announcementId: string };
+  | CreateAnnouncementRequestBody
+  | PublishAnnouncementRequestBody
+  | UnpublishAnnouncementRequestBody
+  | DeleteAnnouncementRequestBody;
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
@@ -23,22 +28,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const action = body.action || "create";
 
       if (action === "create") {
-        const announcement = await createAnnouncement(body, userId);
+        const createBody = body as CreateAnnouncementRequestBody;
+        const announcement = await createAnnouncement(createBody, userId);
         return res.status(200).json({ success: true, announcement });
       }
 
       if (action === "publish") {
-        const announcement = await setAnnouncementPublished(body.announcementId, true, userId);
+        const publishBody = body as PublishAnnouncementRequestBody;
+        const announcement = await setAnnouncementPublished(publishBody.announcementId, true, userId);
         return res.status(200).json({ success: true, announcement });
       }
 
       if (action === "unpublish") {
-        const announcement = await setAnnouncementPublished(body.announcementId, false, userId);
+        const unpublishBody = body as UnpublishAnnouncementRequestBody;
+        const announcement = await setAnnouncementPublished(unpublishBody.announcementId, false, userId);
         return res.status(200).json({ success: true, announcement });
       }
 
       if (action === "delete") {
-        await deleteAnnouncement(body.announcementId);
+        const deleteBody = body as DeleteAnnouncementRequestBody;
+        await deleteAnnouncement(deleteBody.announcementId);
         return res.status(200).json({ success: true });
       }
 
