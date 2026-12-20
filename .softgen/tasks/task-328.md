@@ -1,6 +1,6 @@
 ---
 title: Business Admin announcement popup
-status: done
+status: in_progress
 priority: high
 type: feature
 tags: [announcements, dashboard, popup]
@@ -16,14 +16,19 @@ Constraints:
 - Do not modify existing notification systems.
 - Business Admin accounts on hold must still be able to see announcements.
 - Acknowledged announcements must not reappear for the same Business Admin.
+- Mobile bugfix scope only: keep the close control visible, keep the popup within the viewport, and allow long announcement text to scroll inside the popup without changing acknowledgement behavior.
 
 ## Checklist
 - [x] Load published unacknowledged announcements when Business Admin opens the dashboard
 - [x] Show simple popup with title, message, and Got it button
 - [x] Save acknowledgement per Business Admin user
 - [x] Prevent repeat display after acknowledgement
-- [x] Validate with check_for_errors
+- [ ] Constrain the popup to the mobile viewport with safe edge spacing
+- [ ] Keep the close control visible and clickable while the message area scrolls
+- [ ] Preserve existing desktop appearance and acknowledgement behavior
+- [ ] Validate with check_for_errors
 
 ## Acceptance
 Published announcements appear to all Business Admin accounts until individually acknowledged.
 Acknowledgements are saved individually and prevent repeat display for the same user.
+On mobile, Business Admin can read, scroll, and close long announcements without the popup extending beyond the screen.
