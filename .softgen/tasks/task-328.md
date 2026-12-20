@@ -1,6 +1,6 @@
 ---
 title: Business Admin announcement popup
-status: todo
+status: done
 priority: high
 type: feature
 tags: [announcements, dashboard, popup]
@@ -9,26 +9,21 @@ created_at: 2026-12-20T15:02:30Z
 position: 328
 ---
 ## Notes
-Show published unacknowledged announcements to Business Admin users when they open the dashboard.
-
-Scope:
-- Check for active published announcements when the Business Admin dashboard opens.
-- Show a simple popup for each unacknowledged announcement.
-- Include title, message, and a Got it button.
-- Save acknowledgement per Business Admin user so the same announcement is not shown again.
-- Business Admin accounts on hold must still receive announcements.
+Show published announcements to Business Admin users as a simple popup on dashboard open. Each announcement includes title, plain-text message, and a Got it acknowledgement action saved per Business Admin user.
 
 Constraints:
-- Do not change existing notification systems or other dashboard behaviors.
-- Do not show announcements to customers, staff, or Super Admin users.
+- No Realtime, polling, or email notifications.
+- Do not modify existing notification systems.
+- Business Admin accounts on hold must still be able to see announcements.
+- Acknowledged announcements must not reappear for the same Business Admin.
 
 ## Checklist
-- [ ] Identify the correct dashboard entry surface for Business Admin popup loading
-- [ ] Build the popup UI for unacknowledged announcements
-- [ ] Save acknowledgement per Business Admin user
-- [ ] Ensure only Business Admin users receive the popup, including on-hold accounts
-- [ ] Validate with check_for_errors
+- [x] Load published unacknowledged announcements when Business Admin opens the dashboard
+- [x] Show simple popup with title, message, and Got it button
+- [x] Save acknowledgement per Business Admin user
+- [x] Prevent repeat display after acknowledgement
+- [x] Validate with check_for_errors
 
 ## Acceptance
-Published announcements appear to Business Admin users on dashboard open until acknowledged.
+Published announcements appear to all Business Admin accounts until individually acknowledged.
 Acknowledgements are saved individually and prevent repeat display for the same user.

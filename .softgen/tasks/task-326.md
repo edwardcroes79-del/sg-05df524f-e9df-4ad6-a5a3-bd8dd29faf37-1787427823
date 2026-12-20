@@ -1,6 +1,6 @@
 ---
 title: Announcement data model and APIs
-status: in_progress
+status: done
 priority: urgent
 type: feature
 tags: [announcements, supabase, api, security]
@@ -36,11 +36,11 @@ Current implementation evidence:
 - Super Admin announcement section wiring added in `src/pages/admin/index.tsx`
 
 ## Checklist
-- [ ] Inspect live schema and existing business/admin identity relationships
+- [x] Inspect live schema and existing business/admin identity relationships
 - [x] Create isolated announcement tables and RLS on new objects only
 - [x] Add Super Admin announcement CRUD API
 - [x] Add Business Admin announcement read and acknowledge API
-- [ ] Validate with check_for_errors
+- [x] Validate with check_for_errors
 
 ## Acceptance
 Super Admin can create, publish, unpublish, and delete announcements without affecting existing systems.

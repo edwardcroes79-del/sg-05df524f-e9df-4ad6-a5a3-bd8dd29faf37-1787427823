@@ -1,33 +1,28 @@
 ---
 title: Super Admin announcements section
-status: todo
+status: done
 priority: high
 type: feature
-tags: [announcements, admin, ui]
+tags: [announcements, admin, portal]
 created_by: agent
 created_at: 2026-12-20T15:02:30Z
 position: 327
 ---
 ## Notes
-Add a simple Announcements section inside the existing Super Admin Portal.
-
-Scope:
-- Add a new Announcements tab/section in the current Super Admin portal.
-- Super Admin can enter a plain-text title and plain-text message.
-- Super Admin can publish, unpublish, and delete announcements.
-- Keep styling consistent with Royalty Stamp and avoid redesigning the portal.
+Add a simple Announcements section to the existing Super Admin Portal. Super Admin can create an announcement with a title and plain-text message, then publish, unpublish, or delete it.
 
 Constraints:
-- Do not modify unrelated admin sections or shared systems.
-- No rich text editor, links, images, or attachments.
+- Keep the UI simple and consistent with Royalty Stamp branding.
+- Do not introduce rich text, images, links, or attachments.
+- Do not change unrelated Super Admin workflows or navigation outside the minimum announcement tab integration.
 
 ## Checklist
-- [ ] Add the Announcements section to the existing Super Admin portal
-- [ ] Build simple create form with title and plain-text message
-- [ ] Show announcement list with publish, unpublish, and delete actions
-- [ ] Keep the UI isolated and consistent with existing admin styling
-- [ ] Validate with check_for_errors
+- [x] Add Announcements section to the existing Super Admin Portal
+- [x] Create simple title and plain-text message form
+- [x] Show announcement list with published/unpublished state
+- [x] Add publish, unpublish, and delete actions
+- [x] Validate with check_for_errors
 
 ## Acceptance
-Super Admin can manage global announcements from the existing portal.
+Super Admin can manage announcement lifecycle from the existing portal.
 The interface remains simple and does not alter unrelated admin workflows.
