@@ -1,6 +1,6 @@
 ---
 title: Announcement data model and APIs
-status: done
+status: in_progress
 priority: urgent
 type: feature
 tags: [announcements, supabase, api, security]
@@ -35,12 +35,21 @@ Current implementation evidence:
 - Dashboard popup wiring added in `src/components/dashboard/DashboardLayout.tsx`
 - Super Admin announcement section wiring added in `src/pages/admin/index.tsx`
 
+Bug investigation added:
+- Inspect the complete `fetchAnnouncements` function in the Super Admin portal.
+- Inspect the admin and business announcement API endpoints and their access checks.
+- Inspect the live announcement tables, acknowledgement tables, and RLS behavior in Supabase.
+- Identify the exact HTTP/server failure before changing code or database objects.
+- Fix only the isolated announcement loading issue once the root cause is verified.
+
 ## Checklist
 - [x] Inspect live schema and existing business/admin identity relationships
 - [x] Create isolated announcement tables and RLS on new objects only
 - [x] Add Super Admin announcement CRUD API
 - [x] Add Business Admin announcement read and acknowledge API
-- [x] Validate with check_for_errors
+- [ ] Inspect admin fetchAnnouncements failure path and actual server-side cause
+- [ ] Apply the smallest isolated fix for announcement loading
+- [ ] Validate with check_for_errors
 
 ## Acceptance
 Super Admin can create, publish, unpublish, and delete announcements without affecting existing systems.
