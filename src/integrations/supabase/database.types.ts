@@ -1368,6 +1368,79 @@ export type Database = {
           },
         ]
       }
+      global_announcement_acknowledgements: {
+        Row: {
+          acknowledged_at: string
+          announcement_id: string
+          created_at: string
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          acknowledged_at?: string
+          announcement_id: string
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          acknowledged_at?: string
+          announcement_id?: string
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "global_announcement_acknowledgements_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "global_announcements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      global_announcements: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          is_published: boolean
+          message: string
+          published_at: string | null
+          title: string
+          unpublished_at: string | null
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          is_published?: boolean
+          message: string
+          published_at?: string | null
+          title: string
+          unpublished_at?: string | null
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          is_published?: boolean
+          message?: string
+          published_at?: string | null
+          title?: string
+          unpublished_at?: string | null
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: []
+      }
       loyalty_program_locations: {
         Row: {
           availability: string
@@ -2845,6 +2918,10 @@ export type Database = {
       }
       can_access_business: {
         Args: { p_business_id: string; p_user_id?: string }
+        Returns: boolean
+      }
+      can_access_business_admin_announcements: {
+        Args: { p_user_id?: string }
         Returns: boolean
       }
       can_access_business_invoices: {

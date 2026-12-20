@@ -5,8 +5,8 @@ CREATE TABLE IF NOT EXISTS public.global_announcements (
   is_published BOOLEAN NOT NULL DEFAULT false,
   published_at TIMESTAMPTZ NULL,
   unpublished_at TIMESTAMPTZ NULL,
-  created_by UUID NOT NULL REFERENCES users(id),
-  updated_by UUID NOT NULL REFERENCES users(id),
+  created_by UUID NOT NULL REFERENCES auth.users(id),
+  updated_by UUID NOT NULL REFERENCES auth.users(id),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT global_announcements_title_check CHECK (char_length(trim(title)) BETWEEN 1 AND 160),
@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS public.global_announcements (
 CREATE TABLE IF NOT EXISTS public.global_announcement_acknowledgements (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   announcement_id UUID NOT NULL REFERENCES public.global_announcements(id) ON DELETE CASCADE,
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   acknowledged_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT global_announcement_acknowledgements_unique UNIQUE (announcement_id, user_id)

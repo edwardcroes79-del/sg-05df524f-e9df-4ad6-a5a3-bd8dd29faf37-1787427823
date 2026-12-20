@@ -40,8 +40,9 @@ Bug investigation findings:
 - `src/pages/api/admin/announcements.ts` calls `listAnnouncements()`.
 - `src/pages/api/business/announcements.ts` calls `listBusinessAnnouncementsForUser(...)`.
 - `src/lib/server/announcementRepository.ts` queries `global_announcements` and `global_announcement_acknowledgements`.
-- The live Supabase schema does not contain those two tables yet, so both announcement APIs fail before empty-state handling can run.
-- Approved smallest fix: apply the existing isolated announcement migration objects to the connected database only.
+- The live Supabase schema did not contain those two tables, so both announcement APIs failed before empty-state handling could run.
+- The first attempt to apply the existing migration failed because it referenced `users(id)`, but this project uses Supabase auth identities, so the valid foreign key target is `auth.users(id)`.
+- Corrected smallest fix: update the isolated announcement migration to use `auth.users(id)` and apply only the dedicated announcement schema objects to the connected database.
 
 ## Checklist
 - [x] Inspect live schema and existing business/admin identity relationships
