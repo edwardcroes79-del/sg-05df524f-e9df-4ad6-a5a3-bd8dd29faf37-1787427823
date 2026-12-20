@@ -23,11 +23,23 @@ Constraints:
 - If an existing shared database object outside this scope must be changed, stop and request approval.
 - Business Admin accounts on hold must still be able to read and acknowledge announcements.
 
+Current implementation evidence:
+- New migration: `supabase/migrations/20261220150328_global_announcements.sql`
+- New shared announcement types/validation: `src/lib/announcements.ts`
+- New Business Admin access helper: `src/lib/server/announcementAccess.ts`
+- New standalone announcement repository: `src/lib/server/announcementRepository.ts`
+- New Super Admin announcement API: `src/pages/api/admin/announcements.ts`
+- New Business Admin announcement API: `src/pages/api/business/announcements.ts`
+- New Business Admin client service: `src/services/announcementService.ts`
+- New popup component: `src/components/dashboard/AnnouncementPopup.tsx`
+- Dashboard popup wiring added in `src/components/dashboard/DashboardLayout.tsx`
+- Super Admin announcement section wiring added in `src/pages/admin/index.tsx`
+
 ## Checklist
 - [ ] Inspect live schema and existing business/admin identity relationships
-- [ ] Create isolated announcement tables and RLS on new objects only
-- [ ] Add Super Admin announcement CRUD API
-- [ ] Add Business Admin announcement read and acknowledge API
+- [x] Create isolated announcement tables and RLS on new objects only
+- [x] Add Super Admin announcement CRUD API
+- [x] Add Business Admin announcement read and acknowledge API
 - [ ] Validate with check_for_errors
 
 ## Acceptance

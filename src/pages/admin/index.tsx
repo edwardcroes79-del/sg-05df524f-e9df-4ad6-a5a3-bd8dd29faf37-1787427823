@@ -147,6 +147,17 @@ type SetupRequestRecord = {
   activeSession: { sessionId: string; expiresAt: string } | null;
 };
 
+type AnnouncementAdminRecord = {
+  id: string;
+  title: string;
+  message: string;
+  is_published: boolean;
+  published_at: string | null;
+  unpublished_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 function getSetupRequestBadgeVariant(status: SetupRequestRecord["status"]) {
   if (status === "accepted" || status === "completed") return "default";
   if (status === "declined") return "destructive";
@@ -719,6 +730,15 @@ export default function AdminDashboard() {
   const [selectedSetupRequest, setSelectedSetupRequest] = useState<SetupRequestRecord | null>(null);
   const [openingSetupRequestId, setOpeningSetupRequestId] = useState<string | null>(null);
   const [revokingSetupSessionId, setRevokingSetupSessionId] = useState<string | null>(null);
+  const [announcements, setAnnouncements] = useState<AnnouncementAdminRecord[]>([]);
+  const [announcementsLoading, setAnnouncementsLoading] = useState(false);
+  const [savingAnnouncement, setSavingAnnouncement] = useState(false);
+  const [updatingAnnouncementId, setUpdatingAnnouncementId] = useState<string | null>(null);
+  const [deletingAnnouncementId, setDeletingAnnouncementId] = useState<string | null>(null);
+  const [announcementForm, setAnnouncementForm] = useState({
+    title: "",
+    message: "",
+  });
 
   // Customer deletion states
   const [customerToDelete, setCustomerToDelete] = useState<any | null>(null);
@@ -1127,6 +1147,33 @@ export default function AdminDashboard() {
     }
   }, [t]);
 
+  const fetchAnnouncements = useCallback(async (accessTokenOverride?: string) => {
+    try {
+      setAnnouncementsLoading(true);
+      const accessToken = accessTokenOverride || (await supabase.auth.getSession()).data.session?.access_token;
+      if (!accessToken) throw new Error(t("admin.common.notAuthenticated"));
+
+      const response = await fetch("/api/admin/announcements", {
+        headers: {
+          "Authorization": `Bearer ${accessToken}`,
+          "Accept": "application/json",
+        },
+      });
+
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Failed to load announcements.");
+      }
+
+      setAnnouncements(Array.isArray(result.announcements) ? result.announcements : []);
+    } catch (err) {
+      console.error("Error loading announcements:", err);
+      setAnnouncements([]);
+    } finally {
+      setAnnouncementsLoading(false);
+    }
+  }, [t]);
+
   const fetchBusinessPresence = useCallback(async () => {
     try {
       const { data, error } = await (supabase as any)
@@ -1231,6 +1278,144 @@ export default function AdminDashboard() {
       });
     } finally {
       setReviewingSetupRequestId(null);
+    }
+  };
+
+  const handleCreateAnnouncement = async (event: React.FormEvent) => {
+    event.preventDefault();
+
+    if (!announcementForm.title.trim() || !announcementForm.message.trim()) {
+      toast({
+        title: "Announcement details required",
+        description: "Enter both a title and a message before creating an announcement.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      setSavingAnnouncement(true);
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error(t("admin.common.notAuthenticated"));
+
+      const response = await fetch("/api/admin/announcements", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${session.access_token}`,
+          "Accept": "application/json",
+        },
+        body: JSON.stringify({
+          title: announcementForm.title,
+          message: announcementForm.message,
+        }),
+      });
+
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Announcement creation failed.");
+      }
+
+      setAnnouncementForm({ title: "", message: "" });
+      toast({
+        title: "Announcement created",
+        description: "The announcement was saved. Publish it when you are ready for Business Admins to see it.",
+      });
+      await fetchAnnouncements(session.access_token);
+    } catch (err: any) {
+      toast({
+        title: "Announcement creation failed",
+        description: err.message,
+        variant: "destructive",
+      });
+    } finally {
+      setSavingAnnouncement(false);
+    }
+  };
+
+  const handleToggleAnnouncementPublished = async (announcement: AnnouncementAdminRecord, nextPublished: boolean) => {
+    try {
+      setUpdatingAnnouncementId(announcement.id);
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error(t("admin.common.notAuthenticated"));
+
+      const response = await fetch("/api/admin/announcements", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${session.access_token}`,
+          "Accept": "application/json",
+        },
+        body: JSON.stringify({
+          action: nextPublished ? "publish" : "unpublish",
+          announcementId: announcement.id,
+        }),
+      });
+
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Announcement publish state update failed.");
+      }
+
+      toast({
+        title: nextPublished ? "Announcement published" : "Announcement unpublished",
+        description: nextPublished
+          ? "Business Admins will now see this announcement until they acknowledge it."
+          : "This announcement is no longer shown to Business Admins.",
+      });
+      await fetchAnnouncements(session.access_token);
+    } catch (err: any) {
+      toast({
+        title: "Announcement update failed",
+        description: err.message,
+        variant: "destructive",
+      });
+    } finally {
+      setUpdatingAnnouncementId(null);
+    }
+  };
+
+  const handleDeleteAnnouncement = async (announcement: AnnouncementAdminRecord) => {
+    if (!window.confirm(`Delete announcement "${announcement.title}"? This cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      setDeletingAnnouncementId(announcement.id);
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error(t("admin.common.notAuthenticated"));
+
+      const response = await fetch("/api/admin/announcements", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${session.access_token}`,
+          "Accept": "application/json",
+        },
+        body: JSON.stringify({
+          action: "delete",
+          announcementId: announcement.id,
+        }),
+      });
+
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Announcement deletion failed.");
+      }
+
+      toast({
+        title: "Announcement deleted",
+        description: "The announcement and its popup availability were removed.",
+      });
+      await fetchAnnouncements(session.access_token);
+    } catch (err: any) {
+      toast({
+        title: "Announcement deletion failed",
+        description: err.message,
+        variant: "destructive",
+      });
+    } finally {
+      setDeletingAnnouncementId(null);
     }
   };
 
@@ -1390,6 +1575,7 @@ export default function AdminDashboard() {
         void loadBackupList(accessToken);
         void fetchOverdueReminders(accessToken);
         void fetchSetupRequests(accessToken);
+        void fetchAnnouncements(accessToken);
       }
 
       const apiListOrEmpty = (path: string, key: string, fallbackError: string) =>
@@ -1603,7 +1789,7 @@ export default function AdminDashboard() {
     } catch (err) {
       console.error("Error fetching admin data:", err);
     }
-  }, [customersPage, fetchCustomersPage, t]);
+  }, [customersPage, fetchAnnouncements, fetchCustomersPage, fetchSetupRequests, t]);
 
   const pendingBusinessRegistrations = businesses.filter((business) => business.status === "pending");
 
@@ -4317,6 +4503,7 @@ export default function AdminDashboard() {
                   <TabsTrigger value="customers">{t("admin.tabs.customers")}</TabsTrigger>
                   <TabsTrigger value="payment_settings">{t("admin.tabs.paymentSettings")}</TabsTrigger>
                   <TabsTrigger value="website">{t("admin.tabs.website")}</TabsTrigger>
+                  <TabsTrigger value="announcements">Announcements</TabsTrigger>
                   <TabsTrigger value="security">{t("admin.tabs.security")}</TabsTrigger>
                   <TabsTrigger value="backups">{t("admin.tabs.backups")}</TabsTrigger>
                 </TabsList>
@@ -5835,6 +6022,146 @@ export default function AdminDashboard() {
                         </TableRow>
                       ))}
                       {pages.length === 0 && <TableRow><TableCell colSpan={4} className="py-6 text-center text-muted-foreground">No editable pages available yet.</TableCell></TableRow>}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="announcements" className="min-h-0 space-y-6 pb-8">
+            <Card>
+              <CardHeader>
+                <CardTitle>Global Announcements</CardTitle>
+                <CardDescription>
+                  Create plain-text announcements for all Business Admin accounts. Published announcements appear as a simple popup until each Business Admin acknowledges them.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleCreateAnnouncement} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="announcement-title">Title</Label>
+                    <Input
+                      id="announcement-title"
+                      value={announcementForm.title}
+                      onChange={(event) => setAnnouncementForm((current) => ({ ...current, title: event.target.value }))}
+                      maxLength={160}
+                      placeholder="Important system update"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="announcement-message">Message</Label>
+                    <textarea
+                      id="announcement-message"
+                      className="min-h-32 w-full rounded-md border border-input bg-background p-3 text-sm text-foreground"
+                      value={announcementForm.message}
+                      onChange={(event) => setAnnouncementForm((current) => ({ ...current, message: event.target.value }))}
+                      maxLength={5000}
+                      placeholder="Enter the announcement message that Business Admins should see."
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Plain text only. No links, images, attachments, or rich text.
+                    </p>
+                  </div>
+                  <Button type="submit" disabled={savingAnnouncement}>
+                    {savingAnnouncement ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlusCircle className="mr-2 h-4 w-4" />}
+                    Create announcement
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <CardTitle>Announcement History</CardTitle>
+                  <CardDescription>
+                    Publish, unpublish, or delete existing announcements without touching other systems.
+                  </CardDescription>
+                </div>
+                <Button type="button" variant="outline" onClick={() => fetchAnnouncements()} disabled={announcementsLoading}>
+                  {announcementsLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Bell className="mr-2 h-4 w-4" />}
+                  Refresh
+                </Button>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto overscroll-contain">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Title</TableHead>
+                        <TableHead>Message</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Created</TableHead>
+                        <TableHead>Published</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {announcementsLoading ? (
+                        <TableRow>
+                          <TableCell colSpan={6} className="py-6 text-center text-muted-foreground">
+                            <div className="flex items-center justify-center gap-2">
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              Loading announcements...
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        <>
+                          {announcements.map((announcement) => {
+                            const isUpdating = updatingAnnouncementId === announcement.id;
+                            const isDeleting = deletingAnnouncementId === announcement.id;
+
+                            return (
+                              <TableRow key={announcement.id}>
+                                <TableCell className="font-semibold">{announcement.title}</TableCell>
+                                <TableCell className="max-w-md">
+                                  <p className="line-clamp-3 whitespace-pre-line text-sm text-muted-foreground">{announcement.message}</p>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge variant={announcement.is_published ? "default" : "secondary"}>
+                                    {announcement.is_published ? "Published" : "Unpublished"}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell>{new Date(announcement.created_at).toLocaleString(locale)}</TableCell>
+                                <TableCell>{announcement.published_at ? new Date(announcement.published_at).toLocaleString(locale) : "-"}</TableCell>
+                                <TableCell className="text-right">
+                                  <div className="flex justify-end gap-2">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => handleToggleAnnouncementPublished(announcement, !announcement.is_published)}
+                                      disabled={isUpdating || isDeleting}
+                                    >
+                                      {isUpdating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Power className="mr-2 h-4 w-4" />}
+                                      {announcement.is_published ? "Unpublish" : "Publish"}
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="destructive"
+                                      size="sm"
+                                      onClick={() => handleDeleteAnnouncement(announcement)}
+                                      disabled={isDeleting || isUpdating}
+                                    >
+                                      {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
+                                      Delete
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                          {announcements.length === 0 && (
+                            <TableRow>
+                              <TableCell colSpan={6} className="py-6 text-center text-muted-foreground">
+                                No announcements created yet.
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </>
+                      )}
                     </TableBody>
                   </Table>
                 </div>
