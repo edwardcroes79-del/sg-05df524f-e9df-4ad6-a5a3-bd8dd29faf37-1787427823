@@ -23,9 +23,9 @@ Constraints:
 - [x] Show simple popup with title, message, and Got it button
 - [x] Save acknowledgement per Business Admin user
 - [x] Prevent repeat display after acknowledgement
-- [ ] Constrain the popup to the mobile viewport with safe edge spacing
-- [ ] Keep the close control visible and clickable while the message area scrolls
-- [ ] Preserve existing desktop appearance and acknowledgement behavior
+- [x] Constrain the popup to the mobile viewport with safe edge spacing
+- [x] Keep the close control visible and clickable while the message area scrolls
+- [x] Preserve existing desktop appearance and acknowledgement behavior
 - [ ] Validate with check_for_errors
 
 ## Acceptance
