@@ -1,6 +1,6 @@
 ---
 title: Business Admin announcement popup
-status: in_progress
+status: done
 priority: high
 type: feature
 tags: [announcements, dashboard, popup]
@@ -26,7 +26,7 @@ Constraints:
 - [x] Constrain the popup to the mobile viewport with safe edge spacing
 - [x] Keep the close control visible and clickable while the message area scrolls
 - [x] Preserve existing desktop appearance and acknowledgement behavior
-- [ ] Validate with check_for_errors
+- [x] Validate with check_for_errors
 
 ## Acceptance
 Published announcements appear to all Business Admin accounts until individually acknowledged.
