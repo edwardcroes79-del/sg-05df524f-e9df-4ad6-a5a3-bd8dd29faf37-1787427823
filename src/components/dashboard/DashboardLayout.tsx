@@ -7,6 +7,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { BUSINESS_PRESENCE_HEARTBEAT_INTERVAL_MS, sendBusinessPresenceHeartbeat, setBusinessPresenceOffline } from "@/services/businessPresenceService";
 import { fetchBusinessInvoices } from "@/services/invoiceService";
+import { acknowledgeBusinessAnnouncement, fetchBusinessAnnouncements } from "@/services/announcementService";
+import type { BusinessAnnouncement } from "@/lib/announcements";
+import { AnnouncementPopup } from "@/components/dashboard/AnnouncementPopup";
 import { 
   LayoutDashboard, 
   Gift, 
@@ -174,6 +177,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [invoiceNavigationVisible, setInvoiceNavigationVisible] = useState(false);
   const [invoiceUnreadCount, setInvoiceUnreadCount] = useState(0);
   const [showInvoiceNewIndicator, setShowInvoiceNewIndicator] = useState(false);
+  const [pendingAnnouncements, setPendingAnnouncements] = useState<BusinessAnnouncement[]>([]);
+  const [acknowledgingAnnouncementId, setAcknowledgingAnnouncementId] = useState<string | null>(null);
   const [corporateBranding, setCorporateBranding] = useState<CorporateBrandingSettings | null>(null);
   const [dashboardLocations, setDashboardLocations] = useState<DashboardLocation[]>([]);
   const [activeLocationId, setActiveLocationId] = useState("");
@@ -502,6 +507,32 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     };
   }, [business?.id, currentUserId, invoiceNavigationVisible]);
 
+  useEffect(() => {
+    if (isSuperAdmin || !invoiceNavigationVisible || !business?.id || !currentUserId) {
+      setPendingAnnouncements([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadAnnouncements = async () => {
+      try {
+        const data = await fetchBusinessAnnouncements();
+        if (!cancelled) {
+          setPendingAnnouncements(Array.isArray(data.announcements) ? data.announcements : []);
+        }
+      } catch (announcementError) {
+        console.error("Business announcements load error:", announcementError);
+      }
+    };
+
+    void loadAnnouncements();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [business?.id, currentUserId, invoiceNavigationVisible, isSuperAdmin]);
+
   const checkUserAndBusiness = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
@@ -821,6 +852,22 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     if (!business?.id) return;
     publishActiveLocationChange(business.id, locationId);
     setActiveLocationId(locationId);
+  };
+
+  const handleAcknowledgeAnnouncement = async (announcementId: string) => {
+    try {
+      setAcknowledgingAnnouncementId(announcementId);
+      await acknowledgeBusinessAnnouncement(announcementId);
+      setPendingAnnouncements((current) => current.filter((announcement) => announcement.id !== announcementId));
+    } catch (announcementError: any) {
+      toast({
+        title: "Announcement acknowledgement failed",
+        description: announcementError?.message || "Could not save announcement acknowledgement.",
+        variant: "destructive",
+      });
+    } finally {
+      setAcknowledgingAnnouncementId(null);
+    }
   };
 
   useEffect(() => {
@@ -1514,6 +1561,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             </div>
           </DialogContent>
         </Dialog>
+
+        <AnnouncementPopup
+          announcement={pendingAnnouncements[0] || null}
+          acknowledging={Boolean(acknowledgingAnnouncementId)}
+          onAcknowledge={handleAcknowledgeAnnouncement}
+        />
 
         {/* Floating WhatsApp Support Button */}
         <WhatsAppSupportButton />
