@@ -35,20 +35,21 @@ Current implementation evidence:
 - Dashboard popup wiring added in `src/components/dashboard/DashboardLayout.tsx`
 - Super Admin announcement section wiring added in `src/pages/admin/index.tsx`
 
-Bug investigation added:
-- Inspect the complete `fetchAnnouncements` function in the Super Admin portal.
-- Inspect the admin and business announcement API endpoints and their access checks.
-- Inspect the live announcement tables, acknowledgement tables, and RLS behavior in Supabase.
-- Identify the exact HTTP/server failure before changing code or database objects.
-- Fix only the isolated announcement loading issue once the root cause is verified.
+Bug investigation findings:
+- `src/pages/admin/index.tsx` fails in `fetchAnnouncements()` only when `/api/admin/announcements` returns a non-OK response or `success: false`.
+- `src/pages/api/admin/announcements.ts` calls `listAnnouncements()`.
+- `src/pages/api/business/announcements.ts` calls `listBusinessAnnouncementsForUser(...)`.
+- `src/lib/server/announcementRepository.ts` queries `global_announcements` and `global_announcement_acknowledgements`.
+- The live Supabase schema does not contain those two tables yet, so both announcement APIs fail before empty-state handling can run.
+- Approved smallest fix: apply the existing isolated announcement migration objects to the connected database only.
 
 ## Checklist
 - [x] Inspect live schema and existing business/admin identity relationships
 - [x] Create isolated announcement tables and RLS on new objects only
 - [x] Add Super Admin announcement CRUD API
 - [x] Add Business Admin announcement read and acknowledge API
-- [ ] Inspect admin fetchAnnouncements failure path and actual server-side cause
-- [ ] Apply the smallest isolated fix for announcement loading
+- [x] Inspect admin fetchAnnouncements failure path and actual server-side cause
+- [x] Apply the smallest isolated fix for announcement loading
 - [ ] Validate with check_for_errors
 
 ## Acceptance
