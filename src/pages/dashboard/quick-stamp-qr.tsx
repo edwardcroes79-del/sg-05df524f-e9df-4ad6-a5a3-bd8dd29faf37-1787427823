@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Head from "next/head";
 import { AlertTriangle, Loader2, QrCode, RefreshCw, ShieldCheck, Timer, Zap } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
@@ -119,7 +119,10 @@ export default function QuickStampQrPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [refreshErrorMessage, setRefreshErrorMessage] = useState("");
   const [isFullScreen, setIsFullScreen] = useState(false);
+  const refreshInFlightRef = useRef(false);
+  const currentTokenRef = useRef<QuickStampToken | null>(null);
 
   const selectedProgram = programs.find((program) => program.id === selectedProgramId) || null;
 
@@ -133,17 +136,28 @@ export default function QuickStampQrPage() {
     return `https://api.qrserver.com/v1/create-qr-code/?size=520x520&margin=14&data=${encodeURIComponent(qrUrl)}`;
   }, [qrUrl]);
 
+  useEffect(() => {
+    currentTokenRef.current = tokenData;
+  }, [tokenData]);
+
   const refreshToken = useCallback(async (resolvedBusinessId: string, programId: string, locationIdOverride?: string) => {
     if (!programId) {
       setTokenData(null);
       setSecondsRemaining(0);
       setErrorMessage(t("dashboard.quickStamp.selectProgramError"));
+      setRefreshErrorMessage("");
       setLoading(false);
-      return;
+      return false;
     }
 
+    if (refreshInFlightRef.current) {
+      return false;
+    }
+
+    refreshInFlightRef.current = true;
     setRefreshing(true);
     setErrorMessage("");
+    setRefreshErrorMessage("");
 
     try {
       const tokenParams: {
@@ -155,8 +169,10 @@ export default function QuickStampQrPage() {
         p_loyalty_program_id: programId,
       };
 
-      if (locationIdOverride !== undefined ? locationIdOverride : activeLocationId) {
-        tokenParams.p_location_id = locationIdOverride !== undefined ? locationIdOverride : activeLocationId;
+      const resolvedLocationId = locationIdOverride !== undefined ? locationIdOverride : activeLocationId;
+
+      if (resolvedLocationId) {
+        tokenParams.p_location_id = resolvedLocationId;
       }
 
       const { data, error } = await (supabase as any).rpc("generate_quick_stamp_qr_token", tokenParams);
@@ -166,19 +182,38 @@ export default function QuickStampQrPage() {
         throw new Error(data?.message || t("dashboard.quickStamp.tokenError"));
       }
 
-      setTokenData({
+      const nextTokenData = {
         token: data.token,
         expiresAt: data.expires_at,
         businessId: data.business_id,
         loyaltyProgramId: data.loyalty_program_id,
         locationId: data.location_id || null,
         ttlSeconds: Number(data.ttl_seconds || 60),
-      });
+      };
+
+      currentTokenRef.current = nextTokenData;
+      setTokenData(nextTokenData);
       setSecondsRemaining(getSecondsRemaining(data.expires_at));
+      setErrorMessage("");
+      setRefreshErrorMessage("");
+      return true;
     } catch (err: any) {
-      setErrorMessage(err.message || t("dashboard.quickStamp.unavailableError"));
-      setTokenData(null);
+      const nextMessage = err.message || t("dashboard.quickStamp.unavailableError");
+      const currentToken = currentTokenRef.current;
+      const hasUsableCurrentToken = Boolean(currentToken?.expiresAt && getSecondsRemaining(currentToken.expiresAt) > 0);
+
+      if (hasUsableCurrentToken) {
+        setRefreshErrorMessage(nextMessage);
+      } else {
+        currentTokenRef.current = null;
+        setTokenData(null);
+        setSecondsRemaining(0);
+        setErrorMessage(nextMessage);
+      }
+
+      return false;
     } finally {
+      refreshInFlightRef.current = false;
       setRefreshing(false);
       setLoading(false);
     }
@@ -204,6 +239,12 @@ export default function QuickStampQrPage() {
         setErrorMessage(t("dashboard.quickStamp.workspaceNotFound"));
         setLoading(false);
         return;
+      }
+
+      setBusinessId(resolvedBusiness.id);
+
+      if (typeof resolvedBusiness?.name === "string" && resolvedBusiness.name.trim().length > 0) {
+        setBusinessName(resolvedBusiness.name);
       }
 
       const {
@@ -346,34 +387,62 @@ export default function QuickStampQrPage() {
   }, [activeLocationId, businessId, refreshToken, selectedProgramId]);
 
   useEffect(() => {
-    if (!tokenData?.expiresAt || !businessId || !selectedProgramId) return;
+    if (!tokenData?.expiresAt) return;
 
-    const timer = window.setInterval(() => {
+    const updateCountdown = () => {
       const remaining = getSecondsRemaining(tokenData.expiresAt);
       setSecondsRemaining(remaining);
 
-      if (remaining <= 0) {
-        void refreshToken(businessId, selectedProgramId);
+      if (remaining <= 0 && !refreshInFlightRef.current) {
+        void refreshToken(
+          tokenData.businessId,
+          tokenData.loyaltyProgramId,
+          tokenData.locationId ?? activeLocationId
+        );
       }
-    }, 1000);
+    };
+
+    updateCountdown();
+    const timer = window.setInterval(updateCountdown, 1000);
 
     return () => window.clearInterval(timer);
-  }, [businessId, refreshToken, selectedProgramId, tokenData?.expiresAt]);
+  }, [
+    activeLocationId,
+    refreshToken,
+    tokenData?.businessId,
+    tokenData?.expiresAt,
+    tokenData?.locationId,
+    tokenData?.loyaltyProgramId,
+  ]);
 
   const handleProgramChange = async (programId: string) => {
     setSelectedProgramId(programId);
     setTokenData(null);
+    setRefreshErrorMessage("");
     if (businessId) {
       await refreshToken(businessId, programId);
     }
   };
 
   const handleManualRefresh = async () => {
-    if (!businessId || !selectedProgramId) return;
-    await refreshToken(businessId, selectedProgramId);
+    if (!businessId || !selectedProgramId || refreshInFlightRef.current) return;
+
+    const refreshed = await refreshToken(businessId, selectedProgramId);
+
+    if (refreshed) {
+      toast({
+        title: t("dashboard.quickStamp.refreshedTitle"),
+        description: t("dashboard.quickStamp.refreshedDescription"),
+      });
+      return;
+    }
+
     toast({
-      title: t("dashboard.quickStamp.refreshedTitle"),
-      description: t("dashboard.quickStamp.refreshedDescription"),
+      variant: "destructive",
+      title: "QR refresh failed",
+      description: currentTokenRef.current && getSecondsRemaining(currentTokenRef.current.expiresAt) > 0
+        ? "The current QR will remain visible until it expires."
+        : "A new QR token could not be generated. Please try again.",
     });
   };
 
@@ -481,6 +550,14 @@ export default function QuickStampQrPage() {
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-5">
+                  {refreshErrorMessage ? (
+                    <Alert className="w-full max-w-lg border-amber-500/20 bg-amber-500/10 text-amber-950">
+                      <AlertTriangle className="h-4 w-4 text-amber-700" />
+                      <AlertTitle>QR refresh failed</AlertTitle>
+                      <AlertDescription>{refreshErrorMessage}</AlertDescription>
+                    </Alert>
+                  ) : null}
+
                   <div className="w-full rounded-[2rem] border border-primary/20 bg-white p-4 shadow-xl shadow-primary/10 sm:w-fit sm:p-6">
                     {qrImageUrl ? (
                       <img src={qrImageUrl} alt={t("dashboard.quickStamp.qrAlt")} className="mx-auto aspect-square h-80 w-80 rounded-3xl sm:h-[26rem] sm:w-[26rem] lg:h-[28rem] lg:w-[28rem]" />
