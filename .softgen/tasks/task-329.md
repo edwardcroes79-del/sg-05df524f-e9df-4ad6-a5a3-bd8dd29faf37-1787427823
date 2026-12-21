@@ -1,6 +1,6 @@
 ---
 title: Quick Issue Stamp QR countdown and refresh fix
-status: in_progress
+status: done
 priority: urgent
 type: bug
 tags: [quick-stamp, qr, timer]
@@ -17,8 +17,8 @@ Fix only the Quick Issue Stamp QR countdown and Refresh QR behavior. The countdo
 - [x] Fix countdown state so it uses the active token expiration time and updates every second without resetting on re-render
 - [x] Fix automatic 60-second token rotation so expired tokens are replaced only after successful generation
 - [x] Fix Refresh QR button behavior to request a new token immediately, prevent duplicate requests, and show loading and errors
-- [ ] Verify existing scan and issue flow remains intact and token protections are preserved
-- [ ] Run project validation and resolve any errors introduced by the fix
+- [x] Verify existing scan and issue flow remains intact and token protections are preserved
+- [x] Run project validation and resolve any errors introduced by the fix
 
 ## Acceptance
 A generated Quick Issue Stamp QR starts at 01:00, counts down every second, and rotates to a new valid QR after expiry.
