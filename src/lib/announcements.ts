@@ -23,6 +23,25 @@ export interface AnnouncementFormInput {
   message: string;
 }
 
+function normalizeAnnouncementValue(value: string) {
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+export function isNewYear2027Announcement(
+  announcement: Pick<AnnouncementRecord, "title" | "message"> | Pick<BusinessAnnouncement, "title" | "message"> | null
+) {
+  if (!announcement) return false;
+
+  const normalizedTitle = normalizeAnnouncementValue(announcement.title);
+  const normalizedMessage = normalizeAnnouncementValue(announcement.message);
+
+  return (
+    normalizedTitle.includes("new year 2027") ||
+    normalizedTitle.includes("happy new year 2027") ||
+    (normalizedTitle.includes("new year") && normalizedMessage.includes("2027"))
+  );
+}
+
 export function validateAnnouncementInput(input: AnnouncementFormInput) {
   const title = input.title.trim();
   const message = input.message.trim();
