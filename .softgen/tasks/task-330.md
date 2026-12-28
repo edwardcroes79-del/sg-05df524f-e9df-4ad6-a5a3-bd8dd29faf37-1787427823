@@ -17,6 +17,7 @@ Enhance only the frontend presentation of the existing Global Announcements popu
 - [x] Add a responsive gold celebratory header and subtle sparkles above the unchanged message in the existing popup
 - [x] Preserve existing close and "Got it" acknowledgement behavior for all announcements
 - [x] Validate that non-New-Year announcements still render with the current plain-text presentation
+- [x] Tighten detector logic so festive styling stays restricted to the specific New Year 2027 announcement
 - [ ] Run project validation and resolve any errors introduced by the change
 
 ## Acceptance

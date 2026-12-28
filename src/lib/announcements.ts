@@ -34,12 +34,15 @@ export function isNewYear2027Announcement(
 
   const normalizedTitle = normalizeAnnouncementValue(announcement.title);
   const normalizedMessage = normalizeAnnouncementValue(announcement.message);
+  const titleMatches =
+    normalizedTitle === "happy new year 2027" ||
+    normalizedTitle === "new year 2027" ||
+    normalizedTitle === "2027 new year announcement";
+  const messageContains2027Greeting =
+    normalizedMessage.includes("happy new year 2027") ||
+    normalizedMessage.includes("new year 2027");
 
-  return (
-    normalizedTitle.includes("new year 2027") ||
-    normalizedTitle.includes("happy new year 2027") ||
-    (normalizedTitle.includes("new year") && normalizedMessage.includes("2027"))
-  );
+  return titleMatches || (normalizedTitle.includes("2027") && messageContains2027Greeting);
 }
 
 export function validateAnnouncementInput(input: AnnouncementFormInput) {
