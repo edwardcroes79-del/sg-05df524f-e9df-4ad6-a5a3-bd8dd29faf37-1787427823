@@ -948,17 +948,26 @@ export default function AdminDashboard() {
       const totalPages = Math.max(1, Math.ceil(totalCount / ADMIN_CUSTOMERS_PAGE_SIZE));
       const normalizedPage = Math.min(safePage, totalPages);
 
+      setCustomersTotalCount(totalCount);
+      setGlobalStats((current) => ({
+        ...current,
+        totalCustomers: totalCount,
+      }));
+
       if (normalizedPage !== safePage) {
         setCustomersPage(normalizedPage);
         return;
       }
 
       setCustomers(data || []);
-      setCustomersTotalCount(totalCount);
     } catch (customerError) {
       console.error("Error fetching paginated customers:", customerError);
       setCustomers([]);
       setCustomersTotalCount(0);
+      setGlobalStats((current) => ({
+        ...current,
+        totalCustomers: 0,
+      }));
     } finally {
       setCustomersLoading(false);
     }
@@ -967,6 +976,25 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (isAdmin !== true) return;
     void fetchCustomersPage(customersPage);
+  }, [customersPage, fetchCustomersPage, isAdmin]);
+
+  useEffect(() => {
+    if (isAdmin !== true) return;
+
+    const channel = supabase
+      .channel("superadmin_customer_counter")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "customers" },
+        () => {
+          void fetchCustomersPage(customersPage);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [customersPage, fetchCustomersPage, isAdmin]);
 
   const fetchMfaFactors = async () => {
