@@ -36,6 +36,32 @@ import {
   type PublicSubscriptionPlan } from
 "@/lib/publicPlanDisplay";
 
+type FooterConfig = {
+  aboutText: string;
+  copyrightText?: string;
+  sections: {
+    title: string;
+    links: {
+      label: string;
+      href: string;
+    }[];
+  }[];
+};
+
+function withResolvedAboutLink(footer: FooterConfig): FooterConfig {
+  return {
+    ...footer,
+    sections: footer.sections.map((section) => ({
+      ...section,
+      links: section.links.map((link) =>
+        link.label === "About Us" && link.href === "#"
+          ? { ...link, href: "/about" }
+          : link
+      ),
+    })),
+  };
+}
+
 function normalizeHomepageTrialSettings(value: unknown) {
   const fallback = { enabled: true, days: 7 };
 
@@ -87,20 +113,10 @@ export default function Home() {
   const [trialPromotion, setTrialPromotion] = useState(() => getHomepageTrialPromotion(true, 7));
 
   // Explicitly type the footer state to allow the optional database-driven copyrightText
-  const [footer, setFooter] = useState<{
-    aboutText: string;
-    copyrightText?: string;
-    sections: {
-      title: string;
-      links: {
-        label: string;
-        href: string;
-      }[];
-    }[];
-  }>({
+  const [footer, setFooter] = useState<FooterConfig>(withResolvedAboutLink({
     ...defaultFooter,
-    copyrightText: "Aruba Royalty Stamp. All rights reserved."
-  });
+    copyrightText: "© 2027 Aruba Royalty Stamp. All rights reserved."
+  }));
 
   useEffect(() => {
     async function loadFooter() {
@@ -113,11 +129,11 @@ export default function Home() {
 
         if (data && data.value) {
           const val = data.value as any;
-          setFooter({
+          setFooter(withResolvedAboutLink({
             ...defaultFooter,
             aboutText: val.aboutText || defaultFooter.aboutText,
-            copyrightText: val.copyrightText || `© ${new Date().getFullYear()} Aruba Royalty Stamp. All rights reserved.`
-          });
+            copyrightText: val.copyrightText || "© 2027 Aruba Royalty Stamp. All rights reserved."
+          }));
         }
       } catch (err) {
         console.error("Error loading dynamic footer:", err);
@@ -1033,7 +1049,7 @@ export default function Home() {
             )}
           </div>
           <div className="pt-8 border-t border-border/50 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-muted-foreground font-medium">
-            <p>{footer?.copyrightText || `© ${new Date().getFullYear()} Aruba Royalty Stamp. All rights reserved.`}</p>
+            <p>{footer?.copyrightText || "© 2027 Aruba Royalty Stamp. All rights reserved."}</p>
             <div className="flex gap-6">
               <Link href="/privacy-policy" className="hover:text-primary transition-colors">Privacy Policy</Link>
               <Link href="/terms-of-service" className="hover:text-primary transition-colors">Terms of Service</Link>

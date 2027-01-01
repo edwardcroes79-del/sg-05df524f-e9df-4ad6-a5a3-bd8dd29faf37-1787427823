@@ -17,6 +17,7 @@ import { buildMfaRedirect, getMfaRouteRequirement } from "@/lib/authSecurity";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { useI18n } from "@/contexts/I18nProvider";
 import { STANDARD_PLAN_ENTITLEMENTS, type StandardPlanEntitlementKey } from "@/lib/planEntitlements";
+import { ABOUT_PAGE_SLUG, ABOUT_PAGE_TITLE, withAboutPageFallback } from "@/lib/aboutPage";
 
 function asMetadataObject(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -1796,7 +1797,11 @@ export default function AdminDashboard() {
       }
 
       const pagesData = settledValue(pagesResult, "website pages")?.data;
-      if (pagesData) setPages(pagesData);
+      if (pagesData) {
+        setPages(withAboutPageFallback(pagesData));
+      } else {
+        setPages(withAboutPageFallback([]));
+      }
 
       const bankData = settledValue(bankResult, "bank details")?.data;
       if (bankData && bankData.value) {
@@ -7740,7 +7745,11 @@ export default function AdminDashboard() {
           <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col">
             <DialogHeader>
               <DialogTitle>Edit {editingPage.title}</DialogTitle>
-              <DialogDescription>Modify the content of the /{editingPage.slug} page. Basic HTML tags are supported (h2, p, strong, ul, li).</DialogDescription>
+              <DialogDescription>
+                {editingPage.slug === ABOUT_PAGE_SLUG
+                  ? "Modify the content of the /about page. Basic HTML tags are supported (h2, p, strong, ul, li). The founder photograph remains part of the public layout automatically."
+                  : `Modify the content of the /${editingPage.slug} page. Basic HTML tags are supported (h2, p, strong, ul, li).`}
+              </DialogDescription>
             </DialogHeader>
             <div className="flex-1 overflow-y-auto py-4 space-y-4">
               <div className="space-y-2">
@@ -7764,16 +7773,18 @@ export default function AdminDashboard() {
               <Button type="button" onClick={async () => {
                 try {
                   setSavingPage(true);
-                  const { error } = await supabase.from("website_pages").update({
-                    title: editingPage.title,
+                  const pagePayload = {
+                    slug: editingPage.slug,
+                    title: editingPage.title?.trim() || (editingPage.slug === ABOUT_PAGE_SLUG ? ABOUT_PAGE_TITLE : editingPage.title),
                     content: editingPage.content,
                     updated_at: new Date().toISOString()
-                  }).eq("slug", editingPage.slug);
+                  };
+                  const { error } = await supabase.from("website_pages").upsert(pagePayload, { onConflict: "slug" });
                   if (error) throw error;
                   toast({ title: "Page saved", description: "The page content has been updated successfully." });
                   setEditingPage(null);
                   const { data: refreshedPages } = await supabase.from("website_pages").select("*").order("title");
-                  if (refreshedPages) setPages(refreshedPages);
+                  setPages(withAboutPageFallback(refreshedPages || []));
                 } catch(e: any) {
                   toast({ title: "Error saving page", description: e.message, variant: "destructive" });
                 } finally {
